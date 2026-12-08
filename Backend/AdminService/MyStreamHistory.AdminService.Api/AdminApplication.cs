@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.EntityFrameworkCore;
 using MyStreamHistory.AdminService.Api;
 using MyStreamHistory.Shared.Api.Authorization;
 using MyStreamHistory.Shared.Api.Extensions;
@@ -23,10 +24,17 @@ public static class AdminApplication
         if (!credentials.Enabled) throw new InvalidOperationException("AdminServiceAuth:Key is required.");
         builder.Services.AddSingleton(credentials);
         var protection = builder.Services.AddDataProtection().SetApplicationName("MyStreamHistory.AdminService");
+        // PostgreSQL keeps the key ring independent of the node the pod runs on; a directory remains for Compose hosts.
+        var connection = builder.Configuration.GetConnectionString("Admin");
         var keysPath = builder.Configuration["AdminAuth:DataProtectionKeysPath"];
-        if (builder.Environment.IsProduction() && string.IsNullOrWhiteSpace(keysPath))
-            throw new InvalidOperationException("AdminAuth:DataProtectionKeysPath must point to persistent storage.");
-        if (!string.IsNullOrWhiteSpace(keysPath)) protection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+        if (!string.IsNullOrWhiteSpace(connection))
+        {
+            builder.Services.AddDbContext<AdminDbContext>(options => options.UseNpgsql(connection));
+            protection.PersistKeysToDbContext<AdminDbContext>();
+        }
+        else if (!string.IsNullOrWhiteSpace(keysPath)) protection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+        else if (builder.Environment.IsProduction())
+            throw new InvalidOperationException("ConnectionStrings:Admin or AdminAuth:DataProtectionKeysPath must point to persistent storage.");
         builder.Services.Configure<ForwardedHeadersOptions>(options =>
         {
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -82,6 +90,11 @@ public static class AdminApplication
         }
         builder.Services.AddAdminMonitoring(builder.Configuration);
         var app = builder.Build();
+        if (!string.IsNullOrWhiteSpace(connection))
+        {
+            using var scope = app.Services.CreateScope();
+            scope.ServiceProvider.GetRequiredService<AdminDbContext>().Database.Migrate();
+        }
         app.UseForwardedHeaders();
         app.Use(async (context, next) =>
         {

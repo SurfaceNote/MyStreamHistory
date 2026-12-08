@@ -197,6 +197,19 @@ public class AdminSecurityTests
         return (response.Headers.TryGetValues("Set-Cookie", out var cookies) ? cookies.First().Split(';')[0] : "", json.GetProperty("token").GetString()!);
     }
 
+    [Fact]
+    public void ProductionRequiresPersistentKeyStorage()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Production" });
+        builder.WebHost.UseTestServer(); builder.Logging.ClearProviders();
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> {
+            ["AdminAuth:Username"] = "operator", ["AdminAuth:PasswordHash"] = Hash, ["AdminServiceAuth:Key"] = Key,
+            ["AdminAuth:DataProtectionKeysPath"] = "", ["ConnectionStrings:Admin"] = ""
+        });
+        var error = Assert.Throws<InvalidOperationException>(() => AdminApplication.Build(builder));
+        Assert.Contains("ConnectionStrings:Admin", error.Message);
+    }
+
     private static async Task<WebApplication> CreateApp(IHttpClientFactory? clients = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
