@@ -2,7 +2,7 @@ import { SeoService } from '../../service/seo.service';
 import { ResponseStatusService } from '../../core/api/response-status.service';
 import { LocaleService } from '../../i18n/locale.service';
 import { TranslatePipe, LocalPathPipe } from '../../i18n/translate.pipe';
-import { afterNextRender, ChangeDetectorRef, Component, inject, OnDestroy, OnInit, PLATFORM_ID } from '@angular/core';
+import { afterNextRender, ChangeDetectorRef, Component, inject, NgZone, OnDestroy, OnInit, PLATFORM_ID } from '@angular/core';
 import { StreamerListType } from '../../enums/streamer-list-type.enum';
 import { AuthService } from '../../auth/auth.service';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
@@ -32,6 +32,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   private streamerService = inject(StreamerService);
   private platformId = inject(PLATFORM_ID);
   private changeDetector = inject(ChangeDetectorRef);
+  private zone = inject(NgZone);
   
   isLoggedIn: boolean = false;
   authReady = false;
@@ -154,15 +155,17 @@ export class HomeComponent implements OnInit, OnDestroy {
     if (!isPlatformBrowser(this.platformId)) return;
 
     this.liveStatusSubscription?.unsubscribe();
-    this.liveStatusSubscription = timer(60000, 60000).pipe(
+    // Inside the Angular zone an endless timer never lets the application become stable. Hydration then
+    // keeps recording clicks and replays them after leaving the page, which navigates a second time.
+    this.liveStatusSubscription = this.zone.runOutsideAngular(() => timer(60000, 60000).pipe(
       exhaustMap(() => this.streamerService.getAllStreamers().pipe(
         // Keep the last successful snapshot and retry on the next tick.
         catchError(() => EMPTY)
       ))
-    ).subscribe(streamers => {
+    ).subscribe(streamers => this.zone.run(() => {
       this.updateStreamers(streamers);
       this.showingRecentStreamers = false;
-    });
+    })));
     this.subscriptions.add(this.liveStatusSubscription);
   }
 

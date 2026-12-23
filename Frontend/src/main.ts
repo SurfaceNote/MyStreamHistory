@@ -1,61 +1,48 @@
 import { GameLayoutPreviewComponent, gamePreviewProviders } from './game-layout-preview';
 import { bootstrapApplication } from '@angular/platform-browser';
-import * as Sentry from '@sentry/angular';
+import { PlatformLocation } from '@angular/common';
+import { ApplicationConfig, ApplicationRef } from '@angular/core';
+import { NavigationEnd, Router } from '@angular/router';
+import { filter, firstValueFrom } from 'rxjs';
 import { appConfig } from './app/app.config';
 import { AppComponent } from './app/app.component';
+import { holdErrors, releaseErrors, reportError } from './app/core/monitoring/error-reporting';
+import { OutsideZonePlatformLocation } from './app/core/monitoring/outside-zone-location';
 import { environment } from './environments/environment';
 
-if (environment.sentry.dsn) {
-  Sentry.init({
-    dsn: environment.sentry.dsn,
-    environment: environment.sentry.environment,
-    release: environment.sentry.release || undefined,
-    sendDefaultPii: false,
-    integrations: [
-      Sentry.browserTracingIntegration(),
-      Sentry.replayIntegration({
-        maskAllText: true,
-        blockAllMedia: true
-      })
-    ],
-    tracePropagationTargets: [environment.api_url],
-    tracesSampleRate: environment.sentry.tracesSampleRate,
-    replaysSessionSampleRate: 0,
-    replaysOnErrorSampleRate: environment.sentry.replaysOnErrorSampleRate,
-    beforeSend(event) {
-      const request = event.request;
+const sentryEnabled = !!environment.sentry.dsn;
+if (sentryEnabled) holdErrors();
 
-      if (request?.url) {
-        try {
-          const sanitizedUrl = new URL(request.url);
-          sanitizedUrl.search = '';
-          sanitizedUrl.hash = '';
-          request.url = sanitizedUrl.toString();
-        } catch {
-          request.url = request.url.split('?')[0];
-        }
-      }
-
-      if (request?.headers) {
-        for (const headerName of Object.keys(request.headers)) {
-          if (/authorization|cookie|token|secret/i.test(headerName)) {
-            delete request.headers[headerName];
-          }
-        }
-      }
-
-      return event;
+/** Sentry is not needed to show the page, so it is fetched once the first page is open. */
+async function loadSentry(app?: ApplicationRef): Promise<void> {
+  if (!sentryEnabled) return;
+  try {
+    if (app) {
+      const router = app.injector.get(Router);
+      if (!router.navigated) await firstValueFrom(router.events.pipe(filter(event => event instanceof NavigationEnd)));
     }
-  });
+    const { startSentry } = await import('./app/core/monitoring/sentry');
+    releaseErrors(startSentry(app));
+  } catch (error) {
+    // Blocked or offline: the site works without error reports.
+    releaseErrors(null);
+    console.warn('Sentry was not loaded', error);
+  }
 }
 
 // The dev server renders the real app on the server; the preview starts from an empty, non-hydrated root.
 const preview = location.pathname === '/__games-preview';
 if (preview) document.querySelector('app-root')?.replaceWith(document.createElement('app-root'));
 
-(preview ? bootstrapApplication(GameLayoutPreviewComponent, { ...appConfig, providers: [...appConfig.providers, ...gamePreviewProviders] }) : bootstrapApplication(AppComponent, appConfig))
-  .catch((err) => {
-    Sentry.captureException(err);
-    console.error(err);
-  });
+const browserConfig: ApplicationConfig = {
+  ...appConfig,
+  providers: [...appConfig.providers, { provide: PlatformLocation, useClass: OutsideZonePlatformLocation }]
+};
 
+(preview ? bootstrapApplication(GameLayoutPreviewComponent, { ...browserConfig, providers: [...browserConfig.providers, ...gamePreviewProviders] }) : bootstrapApplication(AppComponent, browserConfig))
+  .then(app => loadSentry(app))
+  .catch(error => {
+    console.error(error);
+    reportError(error);
+    void loadSentry();
+  });

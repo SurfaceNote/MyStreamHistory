@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, NgZone } from '@angular/core';
 
 type EventParameters = Record<string, string | number | boolean>;
 type GtagParameters = Record<string, string | number | boolean | (() => void)>;
@@ -14,6 +14,7 @@ const LEAVE_TIMEOUT_MS = 600;
 @Injectable({ providedIn: 'root' })
 export class AnalyticsService {
   private document = inject(DOCUMENT);
+  private zone = inject(NgZone);
 
   private get browser(): AnalyticsWindow | null {
     return this.document.defaultView as AnalyticsWindow | null;
@@ -26,7 +27,8 @@ export class AnalyticsService {
 
   trackEvent(name: string, parameters: EventParameters = {}): void {
     // The tag is absent on the server and on hosts excluded in index.html.
-    this.browser?.gtag?.('event', name, parameters);
+    // Its timers must not keep the application unstable.
+    this.zone.runOutsideAngular(() => this.browser?.gtag?.('event', name, parameters));
   }
 
   /**
@@ -40,7 +42,8 @@ export class AnalyticsService {
     return new Promise(resolve => {
       const timer = setTimeout(resolve, LEAVE_TIMEOUT_MS);
       const done = () => { clearTimeout(timer); resolve(); };
-      gtag('event', name, { ...parameters, event_callback: done, event_timeout: LEAVE_TIMEOUT_MS });
+      this.zone.runOutsideAngular(() =>
+        gtag('event', name, { ...parameters, event_callback: done, event_timeout: LEAVE_TIMEOUT_MS }));
     });
   }
 }

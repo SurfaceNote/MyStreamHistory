@@ -1,5 +1,5 @@
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
-import { ChangeDetectorRef, PLATFORM_ID } from '@angular/core';
+import { ChangeDetectorRef, NgZone, PLATFORM_ID } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { HomeComponent } from './home.component';
@@ -146,6 +146,25 @@ describe('Home streamer directory', () => {
     component.ngOnDestroy();
     expect(refresh.observed).toBeFalse();
   }));
+
+  it('refreshes live status without keeping the application unstable', fakeAsync(() => {
+    const updatedInZone: boolean[] = [];
+    TestBed.configureTestingModule({providers: [
+      {provide: ChangeDetectorRef, useValue: {markForCheck: () => updatedInZone.push(NgZone.isInAngularZone()), detectChanges: () => {}}},
+      {provide: AuthService, useValue: {getAccessTokenObservable: () => of(null)}},
+      {provide: StreamerService, useValue: {getAllStreamers: () => of([])}}
+    ]});
+    const zone = TestBed.inject(NgZone);
+    const component = TestBed.runInInjectionContext(() => new HomeComponent());
+    zone.run(() => component.ngOnInit());
+    // Otherwise hydration records clicks on this page and replays them after the visitor has left it.
+    expect(zone.hasPendingMacrotasks).toBeFalse();
+    updatedInZone.length = 0;
+    tick(60000);
+    expect(updatedInZone).toEqual([true]);
+    component.ngOnDestroy();
+  }));
+
   it('shows recent streamers if the full directory API is not available', fakeAsync(() => {
     const streamers = [{twitchId: 1, displayName: 'Example', avatar: ''}];
     TestBed.configureTestingModule({providers: [
