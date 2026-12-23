@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 import { ArticleEditorComponent } from './article-editor.component';
 import { Article } from './content.models';
 import { CONTENT_API_BASE } from './content.service';
@@ -11,6 +11,7 @@ describe('Article editor writing and persistence', () => {
   let fixture: ComponentFixture<ArticleEditorComponent>;
   let http: HttpTestingController;
   let draft: Article;
+  let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   const endpoint = '/api/content/admin/articles/draft-id';
 
   beforeEach(() => {
@@ -20,11 +21,12 @@ describe('Article editor writing and persistence', () => {
       slugLocked: false, publishedAt: null, updatedAt: '',
       body: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Existing draft text' }] }] }
     };
+    params = new BehaviorSubject(convertToParamMap({ id: draft.id }));
     TestBed.configureTestingModule({
       imports: [ArticleEditorComponent],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
         { provide: CONTENT_API_BASE, useValue: '/api' },
-        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: draft.id })) } }]
+        { provide: ActivatedRoute, useValue: { paramMap: params } }]
     });
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(ArticleEditorComponent);
@@ -244,8 +246,7 @@ describe('Article editor writing and persistence', () => {
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     fixture.componentInstance.article!.title = 'Source title';
     fixture.componentInstance.changed();
-    fixture.componentInstance.translationLanguage = 'ru';
-    void fixture.componentInstance.createTranslation();
+    fixture.nativeElement.querySelector('button.language[aria-label="Create translation: Русский"]').click();
     const save = http.expectOne(endpoint);
     save.flush({ ...draft, title: 'Source title', revision: 2 }); flushMicrotasks();
     const translation = http.expectOne(endpoint + '/translations');
@@ -255,6 +256,63 @@ describe('Article editor writing and persistence', () => {
     expect(navigate).toHaveBeenCalledWith(['/admin/publications', 'translation-id']);
     http.expectNone(request => request.url.endsWith('/publish'));
     tick(1200); flushMicrotasks();
+  }));
+
+  const version = (id: string, language: 'en' | 'ru' | 'de', publishedAt: string | null = null) =>
+    ({ id, language, type: 'news' as const, slug: id, path: '', publishedAt });
+  const text = (value: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }] });
+
+  it('switches between language versions and ignores a late answer of the one left behind', fakeAsync(() => {
+    draft.translations = [version('draft-id', 'en', '2026-10-02T00:00:00Z'), version('ru-id', 'ru'), version('de-id', 'de')];
+    load();
+    const tabs: HTMLAnchorElement[] = [...fixture.nativeElement.querySelectorAll('a.language')];
+    expect(tabs.map(tab => tab.getAttribute('href'))).toEqual(['/admin/publications/draft-id', '/admin/publications/ru-id', '/admin/publications/de-id']);
+    expect(tabs.map(tab => tab.getAttribute('aria-current'))).toEqual(['page', null, null]);
+    expect(tabs[0].textContent).toContain('Published');
+    expect(tabs[1].textContent).toContain('Draft');
+    expect(fixture.nativeElement.querySelectorAll('button.language').length).toBe(2);
+
+    params.next(convertToParamMap({ id: 'ru-id' }));
+    params.next(convertToParamMap({ id: 'de-id' }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('fieldset').disabled).toBeTrue();
+    http.expectOne('/api/content/admin/articles/de-id').flush({ ...draft, id: 'de-id', language: 'de', title: 'Titel', body: text('Deutscher Text') });
+    flushMicrotasks();
+    http.expectOne('/api/content/admin/media').flush([]);
+    http.expectOne('/api/content/admin/articles/ru-id').flush({ ...draft, id: 'ru-id', language: 'ru', title: 'Заголовок', body: text('Русский текст') });
+    flushMicrotasks();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.article!.id).toBe('de-id');
+    expect(fixture.componentInstance.editor!.getText()).toContain('Deutscher Text');
+    expect(fixture.componentInstance.editor!.isEditable).toBeTrue();
+    expect(fixture.nativeElement.querySelector('fieldset').disabled).toBeFalse();
+    expect(fixture.nativeElement.querySelector('a.language[aria-current]').textContent).toContain('Deutsch');
+    tick(1200);
+    http.expectNone(request => request.method === 'PUT');
+  }));
+
+  it('opens a remaining language after deleting a version, with a working editor', fakeAsync(() => {
+    draft.translations = [version('draft-id', 'en'), version('ru-id', 'ru')];
+    load();
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.callFake(async commands => {
+      fixture.detectChanges();
+      params.next(convertToParamMap({ id: commands[1] }));
+      return true;
+    });
+    spyOn(window, 'confirm').and.returnValue(true);
+    const button = fixture.nativeElement.querySelector('.delete-article');
+    expect(button.textContent).toContain('Delete version: English');
+    button.click();
+    http.expectOne(endpoint + '?revision=1').flush(null);
+    flushMicrotasks();
+    expect(navigate).toHaveBeenCalledWith(['/admin/publications', 'ru-id']);
+    http.expectOne('/api/content/admin/articles/ru-id').flush({ ...draft, id: 'ru-id', language: 'ru', translations: [version('ru-id', 'ru')], body: text('Русский текст') });
+    flushMicrotasks();
+    http.expectOne('/api/content/admin/media').flush([]);
+    fixture.detectChanges(); flushMicrotasks(); fixture.detectChanges(); tick(0);
+    expect(fixture.nativeElement.querySelector('[contenteditable="true"]').textContent).toContain('Русский текст');
+    expect(fixture.nativeElement.querySelector('.delete-article').textContent).toContain('Delete article');
+    tick(1200);
   }));
 
   it('mounts the writing surface after the delayed draft response and restores its body', fakeAsync(() => {

@@ -52,6 +52,24 @@ export interface ArticleSummary {
   revision?: number;
 }
 
+export interface PublicationVersion {
+  id: string;
+  language: Language;
+  title: string;
+  coverId: string | null;
+  publishedAt: string | null;
+  /** The version itself fits the list filters; the others are shown along with it. */
+  matches: boolean;
+}
+
+/** A publication in the editors' list with all its language versions. */
+export interface PublicationGroup {
+  id: string;
+  type: ArticleType;
+  updatedAt: string;
+  versions: PublicationVersion[];
+}
+
 export interface PublicArticle extends Omit<ArticleInput, 'revision'> {
   language: Language;
   translationGroupId: string;

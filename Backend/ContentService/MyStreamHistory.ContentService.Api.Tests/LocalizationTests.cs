@@ -297,6 +297,49 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public async Task GroupedAdminListShowsEveryLanguageOfAPublicationOnce()
+    {
+        await using var f = await Fixture.Create();
+        var start = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        var en = f.Article("en", "original"); en.Publish(); en.UpdatedAt = start;
+        var ru = f.Article("ru", "perevod"); ru.TranslationGroupId = en.TranslationGroupId; ru.Title = "Перевод"; ru.UpdatedAt = start.AddDays(5);
+        var newer = f.Article("en", "newer"); newer.Type = "review"; newer.UpdatedAt = start.AddDays(3);
+        f.Db.AddRange(en, ru, newer); await f.Db.SaveChangesAsync();
+
+        var all = Json(await f.Controller.ListAdmin(null, null, null, grouped: true));
+        Assert.Equal(2, all.GetProperty("total").GetInt32());
+        var groups = all.GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal([en.TranslationGroupId, newer.TranslationGroupId], groups.Select(x => x.GetProperty("Id").GetGuid()));
+        Assert.Equal(["en", "ru"], groups[0].GetProperty("Versions").EnumerateArray().Select(x => x.GetProperty("Language").GetString()));
+        Assert.Equal(start.AddDays(5), groups[0].GetProperty("UpdatedAt").GetDateTime());
+
+        // A filter keeps the publication whole and tells which versions fit it.
+        var drafts = Json(await f.Controller.ListAdmin("news", "draft", null, grouped: true));
+        var versions = Assert.Single(drafts.GetProperty("items").EnumerateArray()).GetProperty("Versions").EnumerateArray();
+        Assert.Equal([false, true], versions.Select(x => x.GetProperty("Matches").GetBoolean()));
+        Assert.Equal(0, Json(await f.Controller.ListAdmin(null, "published", null, language: "ru", grouped: true)).GetProperty("total").GetInt32());
+        Assert.Equal(3, Json(await f.Controller.ListAdmin(null, null, null)).GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public async Task GroupedAdminListPagesByPublication()
+    {
+        await using var f = await Fixture.Create();
+        for (var i = 0; i < 21; i++)
+        {
+            var en = f.Article("en", $"article-{i}"); var ru = f.Article("ru", $"article-{i}"); ru.TranslationGroupId = en.TranslationGroupId;
+            f.Db.AddRange(en, ru);
+        }
+        await f.Db.SaveChangesAsync();
+        var first = Json(await f.Controller.ListAdmin(null, null, null, grouped: true));
+        var second = Json(await f.Controller.ListAdmin(null, null, null, page: 2, grouped: true));
+        Assert.Equal(21, first.GetProperty("total").GetInt32());
+        var pages = first.GetProperty("items").EnumerateArray().Concat(second.GetProperty("items").EnumerateArray()).ToList();
+        Assert.Equal(21, pages.Select(x => x.GetProperty("Id").GetGuid()).Distinct().Count());
+        Assert.All(pages, x => Assert.Equal(2, x.GetProperty("Versions").GetArrayLength()));
+    }
+
+    [Fact]
     public async Task GamesRejectInvalidInputAndRequireContentAuthorPolicy()
     {
         await using var f = await Fixture.Create();

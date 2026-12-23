@@ -8,6 +8,11 @@ button { border: 1px solid #a475d5; background: #7545aa; color: #fff; border-rad
 button:hover:not(:disabled) { filter: brightness(1.12); }
 button:disabled { opacity: .55; cursor: default; }
 button.ghost { background: #202a39; border-color: #3c4960; }
+.languages { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 24px; }
+.language { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid #3c4960; border-radius: 8px; color: #cdd9ee; font-size: .85rem; font-weight: 700;
+  img { width: 20px; height: 14px; border-radius: 2px; object-fit: cover; } small { color: var(--muted); font-weight: 400; } small.live { color: #91e0b3; }
+  &:hover { border-color: var(--accent); } &[aria-current] { background: var(--accent-soft); border-color: var(--accent); color: #fff; } }
+button.ghost.language { background: transparent; border-style: dashed; color: var(--muted); }
 .editor-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; min-width: 0; border: 0; margin: 0; padding: 30px 0 0; }
 .writing-pane, .settings-pane { background: #151b24; border: 1px solid #293241; border-radius: 8px; }
 .writing-pane { min-height: 80vh; padding: clamp(24px, 5vw, 70px); }

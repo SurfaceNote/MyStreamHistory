@@ -77,7 +77,8 @@ public sealed class ContentController(ContentDbContext db, MediaStorage storage,
 
     [HttpGet("admin/articles")]
     [Authorize(Policy = "ContentAuthor")]
-    public async Task<IActionResult> ListAdmin([FromQuery] string? type, [FromQuery] string? status, [FromQuery] string? search, [FromQuery] int page = 1, [FromQuery] string? language = null)
+    public async Task<IActionResult> ListAdmin([FromQuery] string? type, [FromQuery] string? status, [FromQuery] string? search, [FromQuery] int page = 1, [FromQuery] string? language = null,
+        [FromQuery] bool grouped = false)
     {
         if (language is not null && !ContentLanguages.IsSupported(language)) return BadRequest("Invalid language.");
         page = Math.Clamp(page, 1, 10000);
@@ -87,10 +88,33 @@ public sealed class ContentController(ContentDbContext db, MediaStorage storage,
         if (status == "published") query = query.Where(x => x.PublishedAt != null);
         if (status == "draft") query = query.Where(x => x.PublishedAt == null);
         if (!string.IsNullOrWhiteSpace(search)) query = query.Where(x => x.Title.ToLower().Contains(search.Trim().ToLower()));
+        if (grouped) return Ok(await PublicationGroups(query, page));
         var total = await query.CountAsync();
         var items = await query.OrderByDescending(x => x.UpdatedAt).Skip((page - 1) * 20).Take(20)
             .Select(x => new { x.Id, x.Language, x.Type, x.Slug, x.Title, x.Summary, x.CoverId, x.PublishedAt, x.UpdatedAt, x.Revision }).ToListAsync();
         return Ok(new { items, total, page, pageSize = 20 });
+    }
+
+    /// <summary>A page of publications that have a matching version, each with all its language versions, latest change first.</summary>
+    private async Task<object> PublicationGroups(IQueryable<Article> matching, int page)
+    {
+        var groups = db.Articles.AsNoTracking()
+            .Where(x => matching.Any(match => match.TranslationGroupId == x.TranslationGroupId))
+            .GroupBy(x => x.TranslationGroupId).Select(x => new { Id = x.Key, UpdatedAt = x.Max(version => version.UpdatedAt) });
+        var total = await groups.CountAsync();
+        var shown = await groups.OrderByDescending(x => x.UpdatedAt).ThenBy(x => x.Id).Skip((page - 1) * 20).Take(20).ToListAsync();
+        var ids = shown.Select(x => x.Id).ToList();
+        var versions = await db.Articles.AsNoTracking().Where(x => ids.Contains(x.TranslationGroupId))
+            .Select(x => new { x.TranslationGroupId, x.Id, x.Language, x.Type, x.Title, x.CoverId, x.PublishedAt,
+                Matches = matching.Any(match => match.Id == x.Id) }).ToListAsync();
+        var items = shown.Select(group =>
+        {
+            var own = versions.Where(x => x.TranslationGroupId == group.Id)
+                .OrderBy(x => Array.IndexOf(ContentLanguages.All, x.Language)).ToList();
+            return new { group.Id, own[0].Type, group.UpdatedAt,
+                Versions = own.Select(x => new { x.Id, x.Language, x.Title, x.CoverId, x.PublishedAt, x.Matches }) };
+        });
+        return new { items, total, page, pageSize = 20 };
     }
 
     [HttpPost("admin/articles")]

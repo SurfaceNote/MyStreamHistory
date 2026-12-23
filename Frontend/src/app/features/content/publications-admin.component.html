@@ -14,11 +14,21 @@
   <p class="empty" *ngIf="loading">{{ 'editor.loadingPublications' | t }}</p>
   <p class="empty" *ngIf="!loading && !items.length">{{ 'editor.noPublications' | t }}</p>
   <div class="rows" *ngIf="!loading">
-    <a class="row" *ngFor="let item of items" [routerLink]="['/admin/publications', item.id]">
-      <span class="thumbnail">{{ item.coverId ? '▣' : '✦' }}</span>
-      <span class="row-main"><strong>{{ item.title || ('editor.untitled' | t) }}</strong><small>{{ (item.language || 'en').toUpperCase() }} · {{ item.type === 'news' ? ('ui.news' | t) : ('editor.review' | t) }} · {{ item.updatedAt | date:'medium':'UTC':locale.locale() }}</small></span>
-      <span class="badge" [class.live]="item.publishedAt">{{ item.publishedAt ? ('editor.published' | t) : ('editor.draft' | t) }}</span><span class="arrow">→</span>
-    </a>
+    <article class="row" *ngFor="let item of items">
+      <ng-container *ngIf="mainVersion(item) as main">
+        <span class="thumbnail" aria-hidden="true">{{ main.coverId ? '▣' : '✦' }}</span>
+        <div class="row-main"><a class="row-link" [routerLink]="['/admin/publications', main.id]" [attr.lang]="main.title ? main.language : null">{{ main.title || ('editor.untitled' | t) }}</a><small>{{ item.type === 'news' ? ('ui.news' | t) : ('editor.review' | t) }} · {{ item.updatedAt | date:'medium':'UTC':locale.locale() }}</small></div>
+      </ng-container>
+      <ul class="versions" [attr.aria-label]="'editor.languageVersions' | t">
+        <li *ngFor="let version of item.versions">
+          <a class="version" [class.live]="version.publishedAt" [routerLink]="['/admin/publications', version.id]"
+            [title]="languageOf(version).name + ': ' + ((version.publishedAt ? 'editor.published' : 'editor.draft') | t)"
+            [attr.aria-label]="languageOf(version).name + ': ' + ((version.publishedAt ? 'editor.published' : 'editor.draft') | t)">
+            <img [src]="languageOf(version).flag" alt="" width="20" height="14" />{{ version.language.toUpperCase() }}<span *ngIf="!version.publishedAt">{{ 'editor.draft' | t }}</span>
+          </a>
+        </li>
+      </ul>
+    </article>
   </div>
   <div class="pager" *ngIf="total > 20"><button [disabled]="page === 1" (click)="load(page - 1)">{{ 'editor.previous' | t }}</button><span>{{ page }}</span><button [disabled]="page * 20 >= total" (click)="load(page + 1)">{{ 'editor.next' | t }}</button></div>
 </main>

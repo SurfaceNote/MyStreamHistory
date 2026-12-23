@@ -34,10 +34,10 @@ export class ArticleEditorComponent implements OnInit, OnDestroy {
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   @ViewChild('editorHost')
   set editorHost(host: ElementRef<HTMLElement> | undefined) {
-    if (host && this.browser && !this.editor) this.initializeEditor(host.nativeElement);
+    if (!host) { this.editor?.destroy(); this.editor = null; this.editorReady = false; }
+    else if (this.browser && !this.editor) this.initializeEditor(host.nativeElement);
   }
   readonly languages = LANGUAGES;
-  translationLanguage: Language = 'ru';
   editorReady = false;
   @ViewChild('fileInput') fileInput!: ElementRef<HTMLInputElement>;
   editor: Editor | null = null;
@@ -72,6 +72,7 @@ export class ArticleEditorComponent implements OnInit, OnDestroy {
   private blobById = new Map<string, string>();
   private idByBlob = new Map<string, string>();
   private destroyed = false;
+  private requestedId = '';
   private readonly stop = new Subject<void>();
 
   constructor() {
@@ -142,34 +143,41 @@ export class ArticleEditorComponent implements OnInit, OnDestroy {
   }
 
   private async load(id: string): Promise<void> {
+    this.requestedId = id;
     this.loading = true;
     this.editorReady = false;
     this.editor?.setEditable(false, false);
     this.error = '';
     this.coverPreview = '';
+    this.linkOpen = this.youtubeOpen = this.mediaOpen = false;
     try {
-      this.article = await firstValueFrom(this.content.article(id));
+      const article = await firstValueFrom(this.content.article(id));
+      // Another language may have been opened while this one was loading.
+      if (this.requestedId !== id) return;
+      this.article = article;
       this.article.translations ??= [];
-      this.translationLanguage = this.languages.find(lang => !this.translationFor(lang.code))?.code || 'en';
       this.slugEdited = !this.article.slug.startsWith('untitled-');
       this.changeSeq = 0;
       this.savedSeq = 0;
       this.saveState = 'Saved';
       await this.setEditorBody(this.article.body);
-      if (this.article.coverId) this.coverPreview = await this.resolveMedia(this.article.coverId);
+      const cover = article.coverId ? await this.resolveMedia(article.coverId) : '';
+      if (this.requestedId !== id) return;
+      this.coverPreview = cover;
       this.loadMedia();
-    } catch { this.article = null; this.error = 'editor.loadDraftFailed'; }
-    finally { this.loading = false; }
+    } catch { if (this.requestedId === id) { this.article = null; this.error = 'editor.loadDraftFailed'; } }
+    finally { if (this.requestedId === id) this.loading = false; }
   }
 
   private async setEditorBody(body: ContentNode): Promise<void> {
     if (!this.editor) return;
+    const article = this.article;
     const copy = structuredClone(body);
     await this.walkImages(copy, async src => {
       const match = /^\/content\/media\/([0-9a-f-]{36})$/i.exec(src);
       return match ? this.resolveMedia(match[1]) : src;
     });
-    if (!this.destroyed) {
+    if (!this.destroyed && this.editor && this.article === article) {
       this.editor.commands.setContent(copy, { emitUpdate: false });
       this.editor.commands.command(({ tr }) => {
         tr.setSelection(Selection.atStart(tr.doc));
@@ -289,11 +297,17 @@ export class ArticleEditorComponent implements OnInit, OnDestroy {
   }
 
   translationFor(language: Language) { return this.article?.translations?.find(item => item.language === language); }
-  async createTranslation(): Promise<void> {
+  languageName(language: Language): string { return LANGUAGES.find(item => item.code === language)!.name; }
+  private setPublishedAt(publishedAt: string | null): void {
+    this.article!.publishedAt = publishedAt;
+    const version = this.translationFor(this.article!.language);
+    if (version) version.publishedAt = publishedAt;
+  }
+  async createTranslation(language: Language): Promise<void> {
     if (!await this.flush() || !this.article || this.busy) return;
     this.busy = true; this.error = '';
     try {
-      const translation = await firstValueFrom(this.content.createTranslation(this.article.id, this.translationLanguage));
+      const translation = await firstValueFrom(this.content.createTranslation(this.article.id, language));
       await this.router.navigate(['/admin/publications', translation.id]);
     } catch (error: any) { this.error = this.requestError(error, 'editor.createTranslationFailed'); }
     finally { this.busy = false; }
@@ -343,7 +357,7 @@ export class ArticleEditorComponent implements OnInit, OnDestroy {
     try {
       const saved = await firstValueFrom(this.content.publish(this.article.id, this.article.revision));
       this.article.revision = saved.revision;
-      this.article.publishedAt = saved.publishedAt;
+      this.setPublishedAt(saved.publishedAt);
       this.article.slugLocked = true;
       this.saveState = 'Published';
     } catch (error: any) { this.error = this.requestError(error, 'editor.publishFailed'); }
@@ -356,7 +370,7 @@ export class ArticleEditorComponent implements OnInit, OnDestroy {
     try {
       const saved = await firstValueFrom(this.content.unpublish(this.article.id, this.article.revision));
       this.article.revision = saved.revision;
-      this.article.publishedAt = null;
+      this.setPublishedAt(null);
       this.saveState = 'Unpublished';
     } catch { this.error = 'editor.unpublishFailed'; }
     finally { this.busy = false; }
@@ -408,8 +422,9 @@ export class ArticleEditorComponent implements OnInit, OnDestroy {
       if (this.savePromise) await this.savePromise;
       await firstValueFrom(this.content.deleteArticle(this.article.id, this.article.revision));
       this.savedSeq = this.changeSeq;
+      const other = this.article.translations.find(version => version.id !== this.article!.id);
       this.article = null;
-      await this.router.navigate(['/admin/publications']);
+      await this.router.navigate(other ? ['/admin/publications', other.id] : ['/admin/publications']);
     } catch (error: any) { this.error = this.requestError(error, 'editor.deleteArticleFailed'); }
     finally {
       this.deleting = false;

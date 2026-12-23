@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE, ANONYMOUS_REQUEST } from '../../core/api/api-base';
 import { Language } from '../../i18n/languages';
-import { Article, ArticleGame, ArticleInput, ArticleSummary, ArticleType, MediaAsset, PageResult, PublicArticle } from './content.models';
+import { Article, ArticleGame, ArticleInput, ArticleSummary, ArticleType, MediaAsset, PageResult, PublicArticle, PublicationGroup } from './content.models';
 
 export const CONTENT_API_BASE = API_BASE;
 
@@ -27,10 +27,10 @@ export class ContentService {
     return this.http.get<PublicArticle>(`${this.base}/${type}/${encodeURIComponent(slug)}`, { params: { language }, context: new HttpContext().set(ANONYMOUS_REQUEST, true) });
   }
 
-  articles(filters: { language?: string; type?: string; status?: string; search?: string; page?: number }): Observable<PageResult<ArticleSummary>> {
-    let params = new HttpParams();
+  publications(filters: { language?: string; type?: string; status?: string; search?: string; page?: number }): Observable<PageResult<PublicationGroup>> {
+    let params = new HttpParams().set('grouped', true);
     for (const [key, value] of Object.entries(filters)) if (value) params = params.set(key, value);
-    return this.http.get<PageResult<ArticleSummary>>(`${this.base}/admin/articles`, { params });
+    return this.http.get<PageResult<PublicationGroup>>(`${this.base}/admin/articles`, { params });
   }
 
   createTranslation(id: string, language: Language): Observable<Article> {
