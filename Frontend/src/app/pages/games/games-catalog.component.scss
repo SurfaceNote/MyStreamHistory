@@ -27,6 +27,7 @@
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .label { margin-right: .2rem; font-size: .8rem; color: $text-5-color; }
 .chip {
+  display: inline-flex; align-items: center; gap: .4rem;
   padding: .3rem .75rem; border-radius: 999px; cursor: pointer;
   border: 1px solid #ffffff1c; background: transparent; color: $text-3-color; font-size: .8rem;
   &:hover { border-color: #9fb4ff55; color: $text-1-color; }
@@ -50,7 +51,7 @@
 }
 .badge {
   position: absolute; top: .5rem; padding: .1rem .45rem; border-radius: 4px;
-  font-size: .7rem; font-weight: 700;
+  font-size: .75rem; font-weight: 700;
 }
 .badge.live { left: .5rem; background: $red-color; color: #fff; text-transform: uppercase; letter-spacing: .03em; }
 .badge.done { right: .5rem; background: #0f3a29; color: #3fcf8e; }
@@ -75,6 +76,18 @@
   &:hover:not(:disabled) { border-color: #a3baffaa; }
 }
 .more { display: flex; justify-content: center; margin-top: 1.5rem; }
+
+.filters-toggle { display: none; }
+@media (pointer: coarse) { .chip { min-height: 44px; } }
+@media (max-width: 700px) {
+  .filters-toggle {
+    display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; margin-bottom: 1rem; padding: 0 1rem;
+    border: 1px solid #ffffff1c; border-radius: 12px; background: $bg-2-color; color: $text-1-color; font-size: .9rem; cursor: pointer;
+    &[aria-expanded='true'] { border-color: #a3baff80; }
+  }
+  .filters-count { min-width: 1.3rem; padding: 0 .35rem; border-radius: 999px; background: var(--primary); font-size: .75rem; font-weight: 700; line-height: 1.3rem; text-align: center; }
+  .controls:not(.open) { display: none; }
+}
 
 @media (max-width: 520px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }

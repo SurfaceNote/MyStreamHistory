@@ -16,15 +16,27 @@ public sealed class ContentController(ContentDbContext db, MediaStorage storage,
     public sealed record ArticleInput(string Type, string Slug, string Title, string? Summary,
         string SeoTitle, string SeoDescription, JsonElement Body, Guid? CoverId, int Revision, string Language = "en");
     public sealed record TranslationInput(string Language);
+    public sealed record GameInput(string TwitchId, string Name);
+    private const int MaxGames = 20;
 
     [HttpGet]
-    public async Task<IActionResult> ListPublished([FromQuery] string? type, [FromQuery] int page = 1, [FromQuery] string language = "en")
+    public Task<IActionResult> ListPublished([FromQuery] string? type, [FromQuery] int page = 1, [FromQuery] string language = "en") =>
+        List(type, page, language, null);
+
+    /// <summary>News and reviews linked to a game (Twitch category id), latest first.</summary>
+    [HttpGet("games/{game}")]
+    public Task<IActionResult> ListByGame(string game, [FromQuery] int page = 1, [FromQuery] string language = "en") =>
+        List(null, page, language, game);
+
+    private async Task<IActionResult> List(string? type, int page, string language, string? game)
     {
         if (!ContentLanguages.IsSupported(language)) return BadRequest("Invalid language.");
         if (type is not null && type is not ("news" or "review")) return BadRequest("Invalid type.");
         page = Math.Clamp(page, 1, 10000);
         var query = db.Articles.AsNoTracking().Where(x => x.PublishedAt != null && x.Language == language);
         if (type is not null) query = query.Where(x => x.Type == type);
+        if (!string.IsNullOrEmpty(game))
+            query = query.Where(x => db.ArticleGames.Any(g => g.TwitchId == game && g.TranslationGroupId == x.TranslationGroupId));
         var total = await query.CountAsync();
         var items = await query.OrderByDescending(x => x.PublishedAt).Skip((page - 1) * 12).Take(12)
             .Select(x => new { x.Id, x.Language, x.Type, x.Slug, Title = x.PublishedTitle, Summary = x.PublishedSummary,
@@ -60,7 +72,7 @@ public sealed class ContentController(ContentDbContext db, MediaStorage storage,
         var mediaIds = ContentDocument.Validate(JsonSerializer.Deserialize<JsonElement>(article.PublishedBody!));
         if (article.PublishedCoverId is Guid coverId) mediaIds.Add(coverId);
         var assets = await db.Media.AsNoTracking().Where(x => mediaIds.Contains(x.Id)).ToListAsync();
-        return Ok(PublicResponse(article, assets.ToDictionary(x => x.Id, delivery.Url), await Translations(article, true)));
+        return Ok(PublicResponse(article, assets.ToDictionary(x => x.Id, delivery.Url), await Translations(article, true), await Games(article)));
     }
 
     [HttpGet("admin/articles")]
@@ -140,6 +152,8 @@ public sealed class ContentController(ContentDbContext db, MediaStorage storage,
         if (article is null) return NotFound();
         if (article.Revision != revision) return Conflict("This article was changed in another tab.");
         db.Articles.Remove(article);
+        if (!await db.Articles.AnyAsync(x => x.TranslationGroupId == article.TranslationGroupId && x.Id != id))
+            db.ArticleGames.RemoveRange(await db.ArticleGames.Where(x => x.TranslationGroupId == article.TranslationGroupId).ToListAsync());
         try { await db.SaveChangesAsync(); }
         catch (DbUpdateConcurrencyException) { return Conflict("This article was changed in another tab."); }
         await transaction.CommitAsync();
@@ -248,6 +262,39 @@ public sealed class ContentController(ContentDbContext db, MediaStorage storage,
         await transaction.CommitAsync();
         return Created($"/content/admin/articles/{article.Id}", await AdminResponse(article));
     }
+
+    /// <summary>Replaces the games of every language version; the draft and its revision stay as they are.</summary>
+    [HttpPut("admin/articles/{id:guid}/games")]
+    [Authorize(Policy = "ContentAuthor")]
+    public async Task<IActionResult> SaveGames(Guid id, [FromBody] List<GameInput> input)
+    {
+        if (input.Count > MaxGames) return BadRequest($"A publication can have up to {MaxGames} games.");
+        if (input.Any(x => x?.TwitchId is null || !Regex.IsMatch(x.TwitchId, "^[0-9]{1,20}\\z")
+            || string.IsNullOrWhiteSpace(x.Name) || x.Name.Trim().Length > 200))
+            return BadRequest("Invalid game.");
+        await using var transaction = await db.BeginMediaMutationAsync();
+        var article = await db.Articles.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        if (article is null) return NotFound();
+        var saved = await db.ArticleGames.Where(x => x.TranslationGroupId == article.TranslationGroupId).ToListAsync();
+        var games = input.DistinctBy(x => x.TwitchId).ToList();
+        db.ArticleGames.RemoveRange(saved.Where(x => games.All(game => game.TwitchId != x.TwitchId)));
+        for (var position = 0; position < games.Count; position++)
+        {
+            var link = saved.FirstOrDefault(x => x.TwitchId == games[position].TwitchId);
+            if (link is null)
+                db.ArticleGames.Add(link = new ArticleGame { TranslationGroupId = article.TranslationGroupId, TwitchId = games[position].TwitchId });
+            link.Name = games[position].Name.Trim();
+            link.Position = position;
+        }
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        logger.LogInformation("Content author linked article {ArticleId} to {Count} games", id, games.Count);
+        return Ok(await Games(article));
+    }
+
+    private async Task<object> Games(Article article) => await db.ArticleGames.AsNoTracking()
+        .Where(x => x.TranslationGroupId == article.TranslationGroupId).OrderBy(x => x.Position)
+        .Select(x => new { x.TwitchId, x.Name }).ToListAsync();
 
     private async Task<object> Translations(Article article, bool publishedOnly)
     {
@@ -367,15 +414,15 @@ public sealed class ContentController(ContentDbContext db, MediaStorage storage,
     private async Task<object> AdminResponse(Article a) => new
     {
         a.Id, a.Language, a.TranslationGroupId, a.Type, a.Slug, a.SlugLocked, a.Title, a.Summary, a.SeoTitle, a.SeoDescription,
-        Body = JsonSerializer.Deserialize<JsonElement>(a.Body), a.CoverId, a.PublishedAt, a.UpdatedAt, a.Revision, Translations = await Translations(a, false)
+        Body = JsonSerializer.Deserialize<JsonElement>(a.Body), a.CoverId, a.PublishedAt, a.UpdatedAt, a.Revision, Translations = await Translations(a, false), Games = await Games(a)
     };
 
-    private object PublicResponse(Article a, IReadOnlyDictionary<Guid, string> urls, object translations) => new
+    private object PublicResponse(Article a, IReadOnlyDictionary<Guid, string> urls, object translations, object games) => new
     {
         a.Id, a.Language, a.TranslationGroupId, a.Type, a.Slug, Title = a.PublishedTitle, Summary = a.PublishedSummary,
         SeoTitle = a.PublishedSeoTitle, SeoDescription = a.PublishedSeoDescription,
         Body = delivery.Body(a.PublishedBody!, urls), CoverId = a.PublishedCoverId,
-        CoverUrl = a.PublishedCoverId is Guid id ? urls.GetValueOrDefault(id) : null, a.PublishedAt, Translations = translations
+        CoverUrl = a.PublishedCoverId is Guid id ? urls.GetValueOrDefault(id) : null, a.PublishedAt, Translations = translations, Games = games
     };
 
 }

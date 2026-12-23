@@ -75,6 +75,40 @@ public class GameStatsRepositoryTests
         Assert.Equal(new[] { "Game" }, catalog.Select(g => g.Name));
     }
 
+    [Fact]
+    public async Task AddedGameWithoutStreamsHasAPageAndStaysLastInTheCatalog()
+    {
+        await using var db = CreateDb();
+        var session = Session(1, "en", At);
+        db.StreamCategories.Add(new StreamCategory
+        {
+            StreamSession = session,
+            TwitchCategory = new TwitchCategory { TwitchId = "1", Name = "Streamed", BoxArtUrl = "", IgdbId = "7" },
+            StartedAt = At,
+            EndedAt = At.AddHours(1)
+        });
+        db.TwitchCategories.AddRange(
+            new TwitchCategory { TwitchId = "2", Name = "Added", BoxArtUrl = "art", IgdbId = "8" },
+            new TwitchCategory { TwitchId = "3", Name = "Music", BoxArtUrl = "" });
+        await db.SaveChangesAsync();
+        var service = new GameStatsService(new GameStatsRepository(db));
+
+        var added = await service.GetGameAsync("2");
+        Assert.Equal("Added", added!.Summary.Name);
+        Assert.Empty(added.Streamers);
+        Assert.Null(added.Summary.LastStreamedAt);
+        Assert.Null(await service.GetGameAsync("3"));
+        Assert.Null(await service.GetStreamerGameAsync("2", 1));
+
+        var catalog = await service.GetCatalogAsync();
+        foreach (var sort in Enum.GetValues<MyStreamHistory.Shared.Base.Contracts.Games.GamesCatalogSort>())
+        {
+            var page = Consumers.GetGamesCatalogConsumer.ReadPage(catalog, new() { Sort = sort });
+            Assert.Equal(new[] { "Streamed", "Added" }, page.Items.Select(g => g.Name));
+        }
+        Assert.Empty(Consumers.GetGameSitemapConsumer.Build(catalog).Games);
+    }
+
     private static TwitchTrackingDbContext CreateDb() => new(new DbContextOptionsBuilder<TwitchTrackingDbContext>()
         .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
 

@@ -8,6 +8,7 @@ using MyStreamHistory.Gateway.Api.ProductActivity;
 using MyStreamHistory.Shared.Base.Contracts.ProductActivity;
 using MyStreamHistory.Shared.Api.Extensions;
 using MyStreamHistory.Shared.Api.Wrappers;
+using MyStreamHistory.Shared.Base.Contracts.Games;
 using MyStreamHistory.Shared.Base.Contracts.Users;
 using MyStreamHistory.Shared.Base.Contracts.StreamSessions;
 using MyStreamHistory.Shared.Base.Contracts.Viewers;
@@ -69,6 +70,21 @@ public class UsersController(IMapper mapper, IMediator mediator, ChannelActivity
         var streams = await mediator.Send(query);
 
         return this.Success(streams);
+    }
+
+    /// <summary>One streamer's history with one game: hours, playthrough and every stream they played it on.</summary>
+    [HttpGet("{twitchId}/games/{gameId}")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(ApiResultContainer<StreamerGameDto>), 200)]
+    [ProducesResponseType(typeof(ApiResultContainer), 404)]
+    public async Task<ActionResult<ApiResultContainer<StreamerGameDto>>> GetStreamerGame(
+        [FromRoute] int twitchId,
+        [FromRoute] string gameId,
+        CancellationToken cancellationToken = default)
+    {
+        var game = await mediator.Send(new GetStreamerGameQuery(twitchId, gameId), cancellationToken);
+        Response.Headers.CacheControl = "public, max-age=60";
+        return this.Success(game);
     }
 
     [HttpGet("{twitchId}/top-viewers")]

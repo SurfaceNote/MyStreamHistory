@@ -16,7 +16,11 @@
            [placeholder]="'ui.searchGames' | t" [attr.aria-label]="'ui.searchGamesLabel' | t" maxlength="100">
   </div>
 
-  <div class="controls">
+  <button type="button" class="filters-toggle" [attr.aria-expanded]="filtersOpen" aria-controls="games-filters" (click)="filtersOpen = !filtersOpen">
+    <i class="fa-solid fa-sliders" aria-hidden="true"></i> {{ 'games.filters' | t }}
+    @if (activeFilters) { <span class="filters-count">{{ activeFilters }}</span> }
+  </button>
+  <div class="controls" id="games-filters" [class.open]="filtersOpen">
     <div class="chips" role="group" [attr.aria-label]="'games.show' | t">
       <span class="label">{{ 'games.show' | t }}:</span>
       @for (filter of filters; track filter) {
@@ -32,7 +36,7 @@
         @for (language of catalog!.languages; track language.language) {
           <button type="button" class="chip" [class.on]="state.lang === language.language" [attr.aria-pressed]="state.lang === language.language"
                   (click)="setLanguage(language.language)">
-            {{ languageName(language.language) }} <span class="count">{{ language.gamesCount }}</span>
+            <app-language-flag [code]="language.language" [decorative]="true" /> {{ languageName(language.language) }} <span class="count">{{ language.gamesCount }}</span>
           </button>
         }
       </div>
@@ -75,7 +79,7 @@
             </div>
             <div class="body">
               <span class="name">{{ game.name }}</span>
-              <span class="facts">{{ locale.plural('streamerCount', game.channelsCount) }} · {{ hours(game.totalHours) }}</span>
+              <span class="facts">@if (game.channelsCount) { {{ locale.plural('streamerCount', game.channelsCount) }} · {{ hours(game.totalHours) }} } @else { {{ 'games.noStreams' | t }} }</span>
             </div>
           </a>
         </li>

@@ -23,6 +23,8 @@ export const API_ENDPOINTS = {
     STREAM_DETAILS: (streamId: string) => `${environment.api_url}/streams/${streamId}`,
     STREAM_RECAP: (streamId: string) => `${environment.api_url}/streams/${streamId}/recap`,
     GAME: (twitchId: string) => `${environment.api_url}/games/${encodeURIComponent(twitchId)}`,
+    STREAMER_GAME: (twitchId: string, gameId: string) =>
+        `${environment.api_url}/user/${encodeURIComponent(twitchId)}/games/${encodeURIComponent(gameId)}`,
     GAMES: (query: GamesCatalogQuery) => {
         const params = new URLSearchParams();
         if (query.search) params.set('search', query.search);

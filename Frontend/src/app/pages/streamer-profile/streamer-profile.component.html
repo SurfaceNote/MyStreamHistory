@@ -76,7 +76,7 @@
             ><span>{{
               stream.isLive
                 ? formatDuration(stream.startedAt)
-                : (stream.startedAt | date: 'mediumDate' : 'UTC' : locale.locale())
+                : locale.startDay(stream.startedAt) + ' · ' + locale.startTime(stream.startedAt)
             }}</span>
           </div>
           <ng-container *ngTemplateOutlet="streamGames; context: { $implicit: stream }"></ng-container>
@@ -231,7 +231,7 @@
 
                 <div>
                   <div class="game-label">
-                    <strong><a class="game-card-link" [routerLink]="game.twitchId | gamePath: game.name" [state]="{ gameSource: 'profile_top_games' }">{{ game.name }}</a></strong
+                    <strong><a class="game-card-link" [routerLink]="game.twitchId | gamePath: game.name : twitchId" [state]="{ gameSource: 'profile_top_games' }">{{ game.name }}</a></strong
                     ><span>{{ formatNumber(game.totalHours) }} {{ 'unit.hours' | t }}</span>
                   </div>
                   <div class="bar-track">
@@ -292,8 +292,8 @@
             (pointermove)="moveStreamCardPointer($event)"
             (pointercancel)="cancelStreamCardPointer()"
             (click)="openStreamCard($event)">
-            <a class="stream-top" [routerLink]="(['/stream', stream.id]) | localPath" [attr.aria-label]="'stream.link' | t: { date: (stream.startedAt | date: 'mediumDate' : 'UTC' : locale.locale())! }">
-              <span class="stream-date"><i class="fa-regular fa-calendar" aria-hidden="true"></i>{{ stream.startedAt | date: 'mediumDate' : 'UTC' : locale.locale() }}</span>
+            <a class="stream-top" [routerLink]="(['/stream', stream.id]) | localPath" [attr.aria-label]="'stream.link' | t: { date: locale.startDate(stream.startedAt) + ', ' + locale.startTime(stream.startedAt) }">
+              <span class="stream-date"><i class="fa-regular fa-calendar" aria-hidden="true"></i>{{ locale.startDay(stream.startedAt) }}<span class="stream-time">{{ locale.startTime(stream.startedAt) }}</span></span>
               @if (stream.isLive) {
                 <span class="live-badge">{{ 'ui.liveLabel' | t }}</span>
               }
@@ -437,7 +437,7 @@
                 }
               </div>
               <div class="game-copy">
-                <h3 class="game-name" [title]="game.name"><a class="game-card-link" [routerLink]="game.twitchId | gamePath: game.name" [state]="{ gameSource: 'profile_games' }">{{ game.name }}</a></h3>
+                <h3 class="game-name" [title]="game.name"><a class="game-card-link" [routerLink]="game.twitchId | gamePath: game.name : twitchId" [state]="{ gameSource: 'profile_games' }">{{ game.name }}</a></h3>
                 <dl class="game-hours">
                   <dt class="sr-only">{{ 'ui.timeStreamed' | t }}</dt>
                   <dd><b>{{ formatNumber(game.totalHours) }}</b> {{ 'unit.hours' | t }}</dd>
@@ -498,9 +498,10 @@
                   <span class="podium-rank">{{ i + 1 }}</span>
                 </span>
                 <strong class="podium-name">@if (viewer.level) {<app-viewer-level-badge [level]="viewer.level.level" [size]="24" />}<span>{{ viewer.viewer?.displayName || ('ui.unknown' | t) }}</span></strong>
+                <span class="viewer-xp">{{ locale.number(viewer.experience, 0) }} <small>{{ 'unit.xp' | t }}</small></span>
                 <span class="podium-stats">
-                  <span [title]="'hint.chatPresence' | t"><b>{{ formatHours(viewer.minutesWatched) }}</b> {{ 'ui.watched' | t }}</span>
-                  <span [title]="'hint.messagePoints' | t"><b>{{ formatMessagePoints(viewer.earnedMsgPoints) }}</b> {{ 'ui.msgPts' | t }}</span>
+                  <span>{{ locale.roughDuration(viewer.minutesWatched) }} {{ 'ui.watched' | t }}</span>
+                  <span>{{ formatMessagePoints(viewer.earnedMsgPoints) }} {{ 'ui.msgPts' | t }}</span>
                 </span>
               </button>
             </li>
@@ -530,9 +531,10 @@
               [src]="viewer.viewer?.profileImageUrl || getDefaultAvatar()"
               alt=""
             /><strong class="viewer-name">@if (viewer.level) {<app-viewer-level-badge [level]="viewer.level.level" [size]="22" />}<span>{{ viewer.viewer?.displayName || ('ui.unknown' | t) }}</span></strong
-            ><span class="viewer-watch" [title]="'hint.chatPresence' | t">{{ formatHours(viewer.minutesWatched) }} {{ 'ui.watched' | t }}</span
-            ><span class="viewer-points" [title]="'hint.messagePoints' | t"
-              >{{ formatMessagePoints(viewer.earnedMsgPoints) }} {{ 'ui.msgPts' | t }}</span
+            ><span class="viewer-xp">{{ locale.number(viewer.experience, 0) }} <small>{{ 'unit.xp' | t }}</small></span
+            ><span class="viewer-details"
+              ><span>{{ locale.roughDuration(viewer.minutesWatched) }} {{ 'ui.watched' | t }}</span
+              ><span>{{ formatMessagePoints(viewer.earnedMsgPoints) }} {{ 'ui.msgPts' | t }}</span></span
             ><span class="arrow">↗</span>
           </button>
         } @empty {
@@ -596,7 +598,7 @@
           <app-game-art [src]="game.boxArtUrl" [large]="true" />
         </div>
         <div class="shelf-copy">
-          <h3 class="shelf-name" [title]="game.gameName"><a class="game-card-link" [routerLink]="game.twitchCategoryTwitchId | gamePath: game.gameName" [state]="{ gameSource: 'profile_playthroughs' }">{{ game.gameName }}</a></h3>
+          <h3 class="shelf-name" [title]="game.gameName"><a class="game-card-link" [routerLink]="game.twitchCategoryTwitchId | gamePath: game.gameName : twitchId" [state]="{ gameSource: 'profile_playthroughs' }">{{ game.gameName }}</a></h3>
           <p class="shelf-run">{{ 'shelf.runNumber' | t: { number: game.runNumber ?? 1 } }}</p>
           <dl class="shelf-facts">
             @if (game.firstStreamStartedAt && game.lastStreamStartedAt) {

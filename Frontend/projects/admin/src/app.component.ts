@@ -13,6 +13,7 @@ import { LocaleService } from '../../../src/app/i18n/locale.service';
         <a routerLink="/streams" routerLinkActive="selected">Стримы</a>
         <a routerLink="/bots" routerLinkActive="selected">Боты</a>
         <a routerLink="/admin" routerLinkActive="selected" [routerLinkActiveOptions]="{exact:true}">Twitch / диагностика</a>
+        <a routerLink="/games" routerLinkActive="selected">Игры</a>
         <a routerLink="/admin/publications" routerLinkActive="selected">Публикации</a>
         <a routerLink="/community" routerLinkActive="selected">Community</a>
         <a routerLink="/monitoring" routerLinkActive="selected">Производительность</a>

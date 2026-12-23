@@ -8,13 +8,14 @@ import { AuthService } from './auth/auth.service';
 import { ActivityService } from './service/activity.service';
 import { ActivatedRoute, NavigationStart, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { HeaderComponent } from "./components/header/header.component";
+import { FooterComponent } from './components/footer/footer.component';
 import { filter } from 'rxjs/operators';
 import { TranslationKey } from './i18n/translations';
 import { SeoData, SeoService } from './service/seo.service';
 
 @Component({
   selector: 'app-root',
-  imports: [TranslatePipe, RouterOutlet, HeaderComponent, LanguageSuggestionComponent],
+  imports: [TranslatePipe, RouterOutlet, HeaderComponent, FooterComponent, LanguageSuggestionComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss'
 })

@@ -11,6 +11,29 @@ public class GetLiveStreamersConsumer(
     TwitchTrackingDbContext dbContext,
     ILogger<GetLiveStreamersConsumer> logger) : IConsumer<GetLiveStreamersRequestContract>
 {
+    /// <summary>One row per channel: its latest stream and the category that was streamed last.</summary>
+    public static IQueryable<LatestStreamDto> LatestStreams(TwitchTrackingDbContext dbContext)
+    {
+        var sessions = dbContext.StreamSessions.AsNoTracking();
+        return sessions
+            .Select(s => s.TwitchUserId)
+            .Distinct()
+            .SelectMany(id => sessions
+                .Where(s => s.TwitchUserId == id)
+                .OrderByDescending(s => s.StartedAt)
+                .Take(1))
+            .Select(s => new LatestStreamDto
+            {
+                TwitchUserId = s.TwitchUserId,
+                StartedAt = s.StartedAt,
+                CategoryName = s.StreamCategories
+                    .OrderByDescending(c => c.StartedAt)
+                    .Select(c => c.TwitchCategory.Name)
+                    .FirstOrDefault() ?? s.GameName,
+                Language = s.Language
+            });
+    }
+
     public async Task Consume(ConsumeContext<GetLiveStreamersRequestContract> context)
     {
         try
@@ -22,9 +45,12 @@ public class GetLiveStreamersConsumer(
                 .Distinct()
                 .ToListAsync(context.CancellationToken);
 
+            var latestStreams = await LatestStreams(dbContext).ToListAsync(context.CancellationToken);
+
             await context.RespondAsync(new GetLiveStreamersResponseContract
             {
-                TwitchUserIds = twitchUserIds
+                TwitchUserIds = twitchUserIds,
+                LatestStreams = latestStreams
             });
         }
         catch (Exception ex)

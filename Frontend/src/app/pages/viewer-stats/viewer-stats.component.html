@@ -49,7 +49,7 @@
       </section>
 
       @if (stats.level; as level) {
-        <section class="level-card" [title]="'hint.level' | t">
+        <section class="level-card">
           <app-viewer-level-badge [level]="level.level" [size]="72" />
           <div class="level-copy">
             <span class="eyebrow">{{ 'level.channelLevel' | t }}</span>
@@ -64,8 +64,11 @@
             </div>
             <div class="level-meta">
               @if (level.nextLevelExperience !== null) {
-                <span>{{ 'level.progress' | t: { current: formatXp(stats.experience), next: formatXp(level.nextLevelExperience) } }}</span>
-                <span>{{ 'level.toNext' | t: { xp: formatXp(level.nextLevelExperience - stats.experience) } }}</span>
+                <span>{{ 'level.progress' | t: {
+                  current: formatXp(stats.experience - level.currentLevelExperience),
+                  needed: formatXp(level.nextLevelExperience - level.currentLevelExperience),
+                  level: level.level + 1
+                } }}</span>
               } @else {
                 <span>{{ 'level.max' | t }}</span>
               }
@@ -78,7 +81,7 @@
       }
 
       <section class="metrics-grid" [attr.aria-label]="'ui.viewerStatistics' | t">
-        <article class="metric-card accent-card" [title]="'hint.chatPresence' | t">
+        <article class="metric-card accent-card">
           <span class="metric-label">{{ 'ui.watchTime' | t }}</span>
           <strong>{{ formatWatchTime(stats.minutesWatched) }}</strong>
           <small>{{ stats.minutesWatched | number: '1.0-3' : locale.locale() }} {{ locale.countLabel('minutes', stats.minutesWatched) }}</small>
@@ -93,12 +96,12 @@
           <strong>{{ stats.watchedPercentage | number: '1.0-1' : locale.locale() }}%</strong>
           <small>{{ 'ui.ofAttendedStreamsByDuration' | t }}</small>
         </article>
-        <article class="metric-card" [title]="'hint.messagePoints' | t">
+        <article class="metric-card">
           <span class="metric-label">{{ 'ui.messagePoints' | t }}</span>
           <strong>{{ stats.earnedMsgPoints | number: '1.0-2' : locale.locale() }}</strong>
           <small>{{ 'ui.earnedFromChatActivity' | t }}</small>
         </article>
-        <article class="metric-card" [title]="'hint.experience' | t">
+        <article class="metric-card">
           <span class="metric-label">{{ 'ui.experience' | t }}</span>
           <strong>{{ stats.experience | number: '1.0-2' : locale.locale() }}</strong>
           <small>{{ 'ui.activityScoreOnThisChannel' | t }}</small>
@@ -153,8 +156,7 @@
             @for (stream of stats.recentStreams; track stream.streamSessionId) {
               <button type="button" class="history-row" (click)="navigateToStream(stream.streamSessionId)">
                 <div class="history-main">
-                  <strong>{{ stream.streamTitle || ('ui.untitledStream' | t) }}</strong>
-                  <span>{{ formatDate(stream.startedAt) }}</span>
+                  <strong>{{ formatDate(stream.startedAt) }}</strong>
                   <span class="game-tokens">
                     @for (name of stream.categories; track $index) { <span class="game-token">{{ name }}</span> }
                     @empty { <span class="game-token">{{ 'ui.noCategory' | t }}</span> }

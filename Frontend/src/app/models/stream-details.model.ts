@@ -10,7 +10,6 @@ export interface StreamDetails {
   startedAt: Date;
   endedAt: Date | null;
   isLive: boolean;
-  streamTitle: string | null;
   gameName: string | null;
   viewerCount: number | null;
   /** Stream language from Twitch (ISO 639-1, e.g. "ru"); null for streams recorded before it was stored. */

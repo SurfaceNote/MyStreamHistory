@@ -773,10 +773,7 @@ export class StreamerProfileComponent
     const start = new Date(startedAt);
     const end = endedAt ? new Date(endedAt) : new Date();
     const durationMs = end.getTime() - start.getTime();
-    const hours = Math.floor(durationMs / (1000 * 60 * 60));
-    const minutes = Math.floor((durationMs % (1000 * 60 * 60)) / (1000 * 60));
-
-    return this.locale.duration(hours * 60 + minutes);
+    return this.locale.duration(durationMs / (1000 * 60));
   }
 
   getCategoryBoxArt(boxArtUrl: string, width: number, height: number): string {
@@ -799,13 +796,9 @@ export class StreamerProfileComponent
     });
   }
 
-  formatHours(minutes: number): string {
-    const hours = Math.floor(minutes / 60);
-    return this.locale.number(hours, 0) + ' ' + this.locale.t('unit.hours');
-  }
-
+  /** Whole points, but a small score never turns into zero. */
   formatMessagePoints(points: number): string {
-    return this.locale.number(points, 1);
+    return this.locale.number(points, points < 10 ? 1 : 0);
   }
 
   getDefaultAvatar(): string {

@@ -9,7 +9,6 @@
       />
       <div class="streamer-info-wrapper">
         <h1 class="streamer-name">{{ streamDetails.streamerDisplayName }}</h1>
-        @if (streamDetails.streamTitle) { <p class="stream-title">{{ streamDetails.streamTitle }}</p> }
         <button class="btn-view-profile" (click)="navigateToStreamerProfile()">
           {{ 'ui.viewStreamerProfile' | t }}
         </button>
@@ -19,7 +18,11 @@
     <div class="stream-meta">
       <div class="meta-item">
         <span class="meta-label">{{ 'ui.date' | t }}</span>
-        <span class="meta-value">{{ formatDateShort(streamDetails.startedAt) }}</span>
+        <span class="meta-value">{{ locale.startDate(streamDetails.startedAt) }}</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">{{ 'stream.started' | t }}</span>
+        <span class="meta-value">{{ locale.startTime(streamDetails.startedAt) }}</span>
       </div>
       <div class="meta-item">
         <span class="meta-label">{{ 'ui.duration' | t }}</span>
@@ -189,8 +192,8 @@
           <div class="viewer-details">
             <div class="viewer-name">@if (viewer.level && !viewer.isBroadcaster && !viewer.isBot) {<app-viewer-level-badge [level]="viewer.level.level" [size]="22" />}<span>{{ viewer.displayName }}</span></div>
             <div class="viewer-stats">
-              <span class="viewer-stat-item" [title]="'hint.chatPresence' | t">{{ formatHours(viewer.minutesWatched) }} {{ 'unit.hours' | t }}</span>
-              <span class="viewer-stat-item" [title]="'hint.messagePoints' | t">{{ formatPoints(viewer.chatPoints) }} {{ 'ui.msgPts' | t }}</span>
+              <span class="viewer-stat-item">{{ locale.duration(viewer.minutesWatched) }}</span>
+              <span class="viewer-stat-item">{{ formatPoints(viewer.chatPoints) }} {{ 'ui.msgPts' | t }}</span>
             </div>
           </div>
         </button>

@@ -1,3 +1,4 @@
+import { LanguageFlagComponent } from '../../components/language-flag/language-flag.component';
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
@@ -53,7 +54,7 @@ export function catalogQueryParams(state: GamesCatalogState): Record<string, str
 
 @Component({
   selector: 'app-games-catalog',
-  imports: [TranslatePipe, LocalPathPipe, RouterLink, GameArtComponent],
+  imports: [LanguageFlagComponent, TranslatePipe, LocalPathPipe, RouterLink, GameArtComponent],
   templateUrl: './games-catalog.component.html',
   styleUrl: './games-catalog.component.scss'
 })
@@ -76,6 +77,8 @@ export class GamesCatalogComponent implements OnInit, OnDestroy {
   loading = true;
   loadingMore = false;
   failed = false;
+  /** Phones only: wider screens always show the filters. */
+  filtersOpen = false;
 
   private readonly searchInput = new Subject<string>();
   private subscriptions = new Subscription();
@@ -121,6 +124,11 @@ export class GamesCatalogComponent implements OnInit, OnDestroy {
 
   get hasFilters(): boolean {
     return !!this.state.search || !!this.state.lang || this.state.filter !== 'all';
+  }
+
+  /** Choices hidden behind the phone button, sorting included; the search box stays visible. */
+  get activeFilters(): number {
+    return Number(!!this.state.lang) + Number(this.state.filter !== 'all') + Number(this.state.sort !== 'popular');
   }
 
   path(game: GameSummary): string {

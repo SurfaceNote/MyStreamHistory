@@ -2,9 +2,11 @@
   "extends": "./tsconfig.spec.json",
   "include": [
     "src/app/components/game-art/game-art.component.spec.ts",
+    "src/app/components/language-flag/language-flag.component.spec.ts",
     "src/app/pages/streamer-profile/streamer-profile.component.spec.ts",
     "src/app/pages/stream-detail/stream-detail.component.spec.ts",
     "src/app/pages/game/game-page.component.spec.ts",
+    "src/app/pages/streamer-game/streamer-game.component.spec.ts",
     "src/app/pages/games/games-catalog.component.spec.ts",
     "src/app/pages/viewer-stats/viewer-stats.component.spec.ts",
     "src/**/*.d.ts"

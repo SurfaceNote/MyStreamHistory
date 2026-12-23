@@ -17,6 +17,18 @@ public class GetGamePageConsumer(IGameStatsService gameStats) : IConsumer<GetGam
     }
 }
 
+public class GetStreamerGameConsumer(IGameStatsService gameStats) : IConsumer<GetStreamerGameRequest>
+{
+    public async Task Consume(ConsumeContext<GetStreamerGameRequest> context)
+    {
+        var categoryTwitchId = context.Message.CategoryTwitchId.Trim();
+        var game = categoryTwitchId.Length == 0
+            ? null
+            : await gameStats.GetStreamerGameAsync(categoryTwitchId, context.Message.TwitchUserId, context.CancellationToken);
+        await context.RespondAsync(new GetStreamerGameResponse { Game = GameContractMapper.ToStreamerGame(game) });
+    }
+}
+
 public class GetGamesCatalogConsumer(IGameStatsService gameStats) : IConsumer<GetGamesCatalogRequest>
 {
     public const int MaxPageSize = 100;
@@ -101,6 +113,22 @@ public static class GameContractMapper
             Streamers = game.Streamers.Select(ToStreamer).ToList()
         };
 
+    public static StreamerGameDto? ToStreamerGame(StreamerGameStats? game) => game == null
+        ? null
+        : new StreamerGameDto
+        {
+            Summary = ToSummary(game.Summary),
+            Streamer = ToStreamer(game.Streamer),
+            Streams = game.Streams.Select(s => new StreamerGameStreamDto
+            {
+                Id = s.StreamSessionId,
+                StartedAt = s.StartedAt,
+                EndedAt = s.EndedAt,
+                IsLive = s.IsLiveWithGame,
+                Minutes = (int)Math.Round(s.Hours * 60, MidpointRounding.AwayFromZero)
+            }).ToList()
+        };
+
     public static GameSummaryDto ToSummary(GameSummary summary) => new()
     {
         TwitchId = summary.TwitchId,
@@ -164,7 +192,7 @@ public class GetGameSitemapConsumer(IGameStatsService gameStats) : IConsumer<Get
         Games = catalog
             .Where(g => g.IsGame && g.ChannelsCount >= MinIndexedStreamers)
             .OrderBy(g => g.TwitchId, StringComparer.Ordinal)
-            .Select(g => new GameSitemapEntryDto { TwitchId = g.TwitchId, Name = g.Name, LastStreamedAt = g.LastStreamedAt })
+            .Select(g => new GameSitemapEntryDto { TwitchId = g.TwitchId, Name = g.Name, LastStreamedAt = g.LastStreamedAt ?? default })
             .ToList()
     };
 }

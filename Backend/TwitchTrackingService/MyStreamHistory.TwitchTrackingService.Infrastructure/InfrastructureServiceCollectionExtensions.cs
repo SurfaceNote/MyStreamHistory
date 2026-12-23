@@ -57,6 +57,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IStreamSessionService, StreamSessionService>();
         services.AddScoped<IStreamLanguageBackfillService, StreamLanguageBackfillService>();
         services.AddScoped<IGameStatsService, GameStatsService>();
+        services.AddScoped<IGameImportService, GameImportService>();
         services.AddScoped<ISubscriptionSyncService, SubscriptionSyncService>();
         services.AddScoped<ICategoryTrackingService, CategoryTrackingService>();
         services.AddScoped<IPlaythroughService, PlaythroughService>();

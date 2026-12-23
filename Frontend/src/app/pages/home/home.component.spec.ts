@@ -50,6 +50,97 @@ describe('Home streamer directory', () => {
     fixture.destroy();
   }));
 
+  it('shows the last game and orders channels by activity or by name', fakeAsync(() => {
+    const directory = [
+      { twitchId: 1, displayName: 'Alice', avatar: '', isLive: false },
+      { twitchId: 2, displayName: 'Bob', avatar: '', isLive: false, lastStreamAt: '2026-12-01T10:00:00Z', lastGame: 'Hades II', lastStreamLanguage: 'other' },
+      { twitchId: 3, displayName: 'Carol', avatar: '', isLive: false, lastStreamAt: '2026-12-20T10:00:00Z', lastGame: 'Black Book', lastStreamLanguage: 'cs' },
+      { twitchId: 4, displayName: 'Dave', avatar: '', isLive: true, lastStreamAt: '2026-11-01T10:00:00Z', lastGame: 'Fortnite', lastStreamLanguage: 'en' }
+    ];
+    TestBed.configureTestingModule({
+      imports: [HomeComponent],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { getAccessTokenObservable: () => of(null) } },
+        { provide: StreamerService, useValue: { getAllStreamers: () => of(directory) } }
+      ]
+    });
+    const fixture = TestBed.createComponent(HomeComponent);
+    fixture.detectChanges(); tick(); fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    const names = () => Array.from(element.querySelectorAll('.streamer-copy strong')).map(node => node.textContent?.trim());
+    const facts = (id: number) => element.querySelector(`.streamer-row[href="/profile/${id}"] .stream-facts`)?.textContent?.trim();
+    expect(names()).toEqual(['Dave', 'Carol', 'Bob', 'Alice']);
+    expect(element.querySelector('.streamer-row[href="/profile/3"] .last-game')?.textContent).toBe('Black Book');
+    expect(facts(3)).toBe('Dec 20, 2026');
+    expect(facts(2)).toBe('Dec 1, 2026');
+    expect(facts(4)).toBeUndefined();
+    expect(facts(1)).toBeUndefined();
+    const flag = (id: number) => element.querySelector<HTMLImageElement>(`.streamer-row[href="/profile/${id}"] app-language-flag img`)?.alt;
+    expect([1, 2, 3, 4].map(flag)).toEqual([undefined, undefined, 'Czech', 'English']);
+    element.querySelectorAll<HTMLButtonElement>('.sort button')[1].click();
+    fixture.detectChanges();
+    expect(names()).toEqual(['Dave', 'Alice', 'Bob', 'Carol']);
+    fixture.destroy();
+  }));
+
+  it('shows a real profile with enough history as the example', fakeAsync(() => {
+    const directory = [
+      { twitchId: 1, displayName: 'Fresh', avatar: '', isLive: true },
+      { twitchId: 2, displayName: 'Broken', avatar: '', isLive: false, lastStreamAt: '2026-12-21T10:00:00Z' },
+      { twitchId: 3, displayName: 'Rich', avatar: '', isLive: false, lastStreamAt: '2026-12-20T10:00:00Z' }
+    ];
+    const statistics = (streams: number) => ({
+      totalStreamsCount: streams, totalStreamedHours: 99.7, totalUniqueGamesCount: 4,
+      categories: [['Just Chatting', '', 50], ['Small', '1', 1], ['Big', '2', 30], ['Medium', '3', 9], ['Tiny', '4', .5]]
+        .map(([name, igdbId, totalHours]) => ({ twitchId: name, twitchCategoryId: name, name, igdbId, totalHours, boxArtUrl: '' }))
+    });
+    const viewers = ['Ann', 'Ben', 'Cid'].map(displayName => ({ viewerId: displayName, experience: 1200, viewer: { displayName }, level: { level: 5 } }));
+    TestBed.configureTestingModule({
+      imports: [HomeComponent],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { getAccessTokenObservable: () => of(null) } },
+        { provide: StreamerService, useValue: {
+          getAllStreamers: () => of(directory),
+          getStreamerStatistics: (id: number) => id === 2 ? throwError(() => new Error('Unavailable')) : of(statistics(id === 3 ? 40 : 1)),
+          getTopViewers: () => of(viewers)
+        } }
+      ]
+    });
+    const fixture = TestBed.createComponent(HomeComponent);
+    fixture.detectChanges(); tick(); fixture.detectChanges();
+    const example: HTMLElement = fixture.nativeElement.querySelector('.example');
+    expect(example.getAttribute('href')).toBe('/profile/3');
+    expect(Array.from(example.querySelectorAll('.example-game')).map(node => node.textContent?.trim())).toEqual(['Big', 'Medium', 'Small']);
+    expect(Array.from(example.querySelectorAll('.viewer-name')).map(node => node.textContent)).toEqual(['Ann', 'Ben', 'Cid']);
+    expect(example.querySelector('.example-totals')?.textContent).toContain('99');
+    const actions = fixture.nativeElement.querySelector('.intro-actions');
+    expect(actions.querySelector('.secondary-button').getAttribute('href')).toBe('/profile/3');
+    expect(actions.querySelector('app-login-component').textContent.trim()).toBe('Connect my channel');
+    fixture.destroy();
+  }));
+
+  it('drops the example, not the page, when no channel can serve as one', fakeAsync(() => {
+    TestBed.configureTestingModule({
+      imports: [HomeComponent],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { getAccessTokenObservable: () => of(null) } },
+        { provide: StreamerService, useValue: {
+          getAllStreamers: () => of([{ twitchId: 1, displayName: 'Alice', avatar: '', isLive: false }]),
+          getStreamerStatistics: () => throwError(() => new Error('Unavailable')), getTopViewers: () => of([])
+        } }
+      ]
+    });
+    const fixture = TestBed.createComponent(HomeComponent);
+    fixture.detectChanges(); tick(); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.example')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.streamer-row').length).toBe(1);
+    expect(fixture.nativeElement.querySelector('.intro-actions .secondary-button').getAttribute('href')).toBe('/profile/1');
+    fixture.destroy();
+  }));
+
   it('recovers from an initial failure and starts only one live refresh', fakeAsync(() => {
     const directory = [{ twitchId: 1, displayName: 'Alice', avatar: '', isLive: true }];
     const getAllStreamers = jasmine.createSpy().and.returnValues(
@@ -269,7 +360,7 @@ describe('Home authentication after the first render', () => {
     expect(element.querySelectorAll('app-login-component').length).toBe(0);
     expect(element.querySelectorAll('a[href="/profile/106010980"]').length).toBe(1);
 
-    expect(element.querySelector('.auth-slot .primary-button')?.textContent).toContain('Open my profile');
+    expect(element.querySelector('.intro-actions .primary-button')?.textContent).toContain('Open my profile');
 
     tokens.next(null);
     fixture.detectChanges();

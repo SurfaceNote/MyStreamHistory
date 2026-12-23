@@ -45,13 +45,23 @@ public class GetAllUsersQueryHandler(ITransportBus bus) : IRequestHandler<GetAll
             }
 
             var liveIds = liveResponse.Success!.TwitchUserIds.ToHashSet();
-            return users.Select(u => new UserDto
+            var latestStreams = liveResponse.Success.LatestStreams
+                .GroupBy(s => s.TwitchUserId)
+                .ToDictionary(g => g.Key, g => g.First());
+            return users.Select(u =>
             {
-                TwitchId = u.TwitchId,
-                Login = u.Login,
-                DisplayName = u.DisplayName,
-                Avatar = u.Avatar,
-                IsLive = liveIds.Contains(u.TwitchId)
+                var latest = latestStreams.GetValueOrDefault(u.TwitchId);
+                return new UserDto
+                {
+                    TwitchId = u.TwitchId,
+                    Login = u.Login,
+                    DisplayName = u.DisplayName,
+                    Avatar = u.Avatar,
+                    IsLive = liveIds.Contains(u.TwitchId),
+                    LastStreamAt = latest?.StartedAt,
+                    LastGame = latest?.CategoryName,
+                    LastStreamLanguage = latest?.Language
+                };
             }).ToList();
         }
 

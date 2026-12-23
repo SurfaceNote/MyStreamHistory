@@ -59,6 +59,7 @@
       <label>{{ 'editor.slug' | t }}<input [(ngModel)]="item.slug" (ngModelChange)="slugEdited = true; changed()" [disabled]="busy || !editorReady" maxlength="100" /></label>
       <p class="hint" *ngIf="!item.slugLocked">{{ 'editor.slugHint' | t }}</p>
       <p class="hint" *ngIf="item.slugLocked">{{ 'editor.slugChangeHint' | t }}</p>
+      <app-article-games [articleId]="item.id" [games]="item.games ?? []" (gamesChange)="item.games = $event" />
       <label>{{ 'editor.coverImage' | t }}</label>
       <button type="button" class="cover-picker" (click)="mediaOpen = true">
         <img *ngIf="coverPreview" [src]="coverPreview" [alt]="'editor.selectedCover' | t" />

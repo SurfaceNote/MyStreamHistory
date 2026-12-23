@@ -267,6 +267,51 @@ public sealed class LocalizationTests
         Assert.Equal("ContentAuthor", policy?.Policy);
     }
 
+    [Fact]
+    public async Task GamesAreSharedByLanguageVersionsAndFilterPublishedArticles()
+    {
+        await using var f = await Fixture.Create();
+        var en = f.Article("en", "original"); en.Publish();
+        var ru = f.Article("ru", "perevod"); ru.TranslationGroupId = en.TranslationGroupId; ru.Publish();
+        var draft = f.Article("en", "draft"); var other = f.Article("en", "other"); other.Publish();
+        f.Db.AddRange(en, ru, draft, other); await f.Db.SaveChangesAsync();
+        var revision = en.Revision;
+        Assert.IsType<OkObjectResult>(await f.Controller.SaveGames(en.Id, [new("22", " Hades II "), new("11", "Black Book"), new("22", "Hades II")]));
+        Assert.IsType<OkObjectResult>(await f.Controller.SaveGames(draft.Id, [new("11", "Black Book")]));
+
+        var games = Json(await f.Controller.GetPublished("news", "perevod", "ru")).GetProperty("Games").EnumerateArray()
+            .Select(x => (x.GetProperty("TwitchId").GetString(), x.GetProperty("Name").GetString()));
+        Assert.Equal([("22", "Hades II"), ("11", "Black Book")], games);
+        Assert.Equal(revision, Json(await f.Controller.GetAdmin(en.Id)).GetProperty("Revision").GetInt32());
+        var listed = Json(await f.Controller.ListByGame("11"));
+        Assert.Equal("original", Assert.Single(listed.GetProperty("items").EnumerateArray()).GetProperty("Slug").GetString());
+        Assert.Equal(1, listed.GetProperty("total").GetInt32());
+        Assert.Equal(0, Json(await f.Controller.ListByGame("33")).GetProperty("total").GetInt32());
+
+        Assert.IsType<OkObjectResult>(await f.Controller.SaveGames(ru.Id, [new("11", "Black Book")]));
+        Assert.Single(Json(await f.Controller.GetAdmin(en.Id)).GetProperty("Games").EnumerateArray());
+        await f.Controller.Delete(en.Id, en.Revision);
+        Assert.Single(await f.Db.ArticleGames.Where(x => x.TranslationGroupId == ru.TranslationGroupId).ToListAsync());
+        await f.Controller.Delete(ru.Id, ru.Revision);
+        Assert.Empty(await f.Db.ArticleGames.Where(x => x.TranslationGroupId == ru.TranslationGroupId).ToListAsync());
+    }
+
+    [Fact]
+    public async Task GamesRejectInvalidInputAndRequireContentAuthorPolicy()
+    {
+        await using var f = await Fixture.Create();
+        var article = f.Article("en", "original"); f.Db.Add(article); await f.Db.SaveChangesAsync();
+        Assert.IsType<BadRequestObjectResult>(await f.Controller.SaveGames(article.Id, [new("hades", "Hades")]));
+        Assert.IsType<BadRequestObjectResult>(await f.Controller.SaveGames(article.Id, [new("1", " ")]));
+        Assert.IsType<BadRequestObjectResult>(await f.Controller.SaveGames(article.Id,
+            Enumerable.Range(1, 21).Select(x => new ContentController.GameInput(x.ToString(), "Game")).ToList()));
+        Assert.IsType<NotFoundResult>(await f.Controller.SaveGames(Guid.NewGuid(), []));
+        Assert.Empty(await f.Db.ArticleGames.ToListAsync());
+        var policy = typeof(ContentController).GetMethod(nameof(ContentController.SaveGames))!
+            .GetCustomAttribute<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>();
+        Assert.Equal("ContentAuthor", policy?.Policy);
+    }
+
     private static JsonElement Json(IActionResult result) => JsonSerializer.SerializeToElement(Assert.IsType<OkObjectResult>(result).Value);
     private sealed class Fixture : IAsyncDisposable
     {

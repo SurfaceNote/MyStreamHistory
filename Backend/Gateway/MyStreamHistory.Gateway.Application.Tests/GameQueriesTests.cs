@@ -102,6 +102,24 @@ public class GameQueriesTests
     }
 
     [Fact]
+    public async Task StreamerGameForwardsBothIdsAndReportsAbsenceAsNotFound()
+    {
+        var game = new StreamerGameDto { Streams = [new StreamerGameStreamDto { Minutes = 95 }] };
+        var bus = new GameBus(new GetStreamerGameResponse { Game = game });
+
+        Assert.Same(game, await new GetStreamerGameQueryHandler(bus).Handle(new GetStreamerGameQuery(7, "22197"), default));
+        var sent = Assert.IsType<GetStreamerGameRequest>(bus.Sent);
+        Assert.Equal((7, "22197"), (sent.TwitchUserId, sent.CategoryTwitchId));
+
+        var empty = await Assert.ThrowsAsync<AppException>(() => new GetStreamerGameQueryHandler(
+            new GameBus(new GetStreamerGameResponse())).Handle(new GetStreamerGameQuery(7, "22197"), default));
+        Assert.Equal(ErrorCodes.NotFound, empty.ErrorCode);
+        var unasked = new GameBus(new GetStreamerGameResponse());
+        await Assert.ThrowsAsync<AppException>(() => new GetStreamerGameQueryHandler(unasked).Handle(new GetStreamerGameQuery(7, "hades"), default));
+        Assert.Null(unasked.Sent);
+    }
+
+    [Fact]
     public async Task CatalogForwardsTheParsedRequest()
     {
         var catalog = new GetGamesCatalogResponse { TotalCount = 3 };

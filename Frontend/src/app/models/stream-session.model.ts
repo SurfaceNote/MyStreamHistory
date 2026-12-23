@@ -9,7 +9,6 @@ export interface StreamSession {
     startedAt: string;
     endedAt?: string;
     isLive: boolean;
-    streamTitle?: string;
     gameName?: string;
     viewerCount?: number;
     language?: string | null;

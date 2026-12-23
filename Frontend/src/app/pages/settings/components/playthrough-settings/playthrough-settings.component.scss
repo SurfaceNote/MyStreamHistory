@@ -178,8 +178,7 @@ h3 { margin: 0; font-size: 18px; font-weight: 600; }
   &:hover { background: #ffffff08; }
   input { flex-shrink: 0; width: 17px; height: 17px; accent-color: var(--primary); cursor: pointer; }
 }
-.stream-title { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.stream-date { flex-shrink: 0; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.stream-date { font-size: 14px; font-variant-numeric: tabular-nums; }
 .game-search {
   width: 100%; margin-bottom: 10px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px;
   background: #0b0f17; color: #efeff1;
@@ -208,8 +207,5 @@ h3 { margin: 0; font-size: 18px; font-weight: 600; }
   .playthrough-copy { flex-basis: calc(100% - 60px); }
   .playthrough-actions, .delete-confirm { width: 100%; max-width: none; justify-content: flex-start; }
   .delete-confirm p { text-align: left; flex-basis: 100%; }
-  .stream-option { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; }
-  .stream-title { white-space: normal; }
-  .stream-date { grid-column: 2; }
   .editor { padding: 16px; }
 }

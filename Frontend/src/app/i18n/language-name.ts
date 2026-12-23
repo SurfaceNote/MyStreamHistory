@@ -11,3 +11,16 @@ export function streamLanguageName(code: string, uiLocale: string): string | nul
     return null;
   }
 }
+
+/** Flag of the country a Twitch stream language is named after; languages of many countries (Arabic, sign language) have none. */
+const FLAGS: Record<string, string> = {
+  en: 'gb', ru: 'ru', cs: 'cz', de: 'de', es: 'es', id: 'id', ca: 'ca', da: 'dk', fr: 'fr', it: 'it', hu: 'hu', nl: 'nl', no: 'no', nb: 'no',
+  pl: 'pl', pt: 'pt', ro: 'ro', sk: 'sk', fi: 'fi', sv: 'se', vi: 'vn', tr: 'tr', tl: 'ph', el: 'gr', bg: 'bg', uk: 'ua', ms: 'my', hi: 'in',
+  th: 'th', zh: 'cn', 'zh-hk': 'hk', ja: 'jp', ko: 'kr'
+};
+
+export function streamLanguageFlag(code: string | null | undefined): string | null {
+  const key = code?.toLowerCase() ?? '';
+  const flag = FLAGS[key] ?? FLAGS[key.split('-')[0]];
+  return flag ? `/images/flags/${flag}.svg` : null;
+}

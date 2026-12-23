@@ -10,6 +10,9 @@ public interface IGameStatsRepository
     /// </summary>
     Task<IReadOnlyList<GameSegmentRow>> GetSegmentsAsync(string? categoryTwitchId, CancellationToken cancellationToken = default);
 
+    /// <summary>Games (categories with an IGDB id) without a single stream: one of them, or all when the id is null.</summary>
+    Task<IReadOnlyList<GameCategoryRow>> GetGamesWithoutStreamsAsync(string? categoryTwitchId, CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<GamePlaythroughRow>> GetPlaythroughsAsync(
         IReadOnlyCollection<Guid> twitchCategoryIds,
         CancellationToken cancellationToken = default);

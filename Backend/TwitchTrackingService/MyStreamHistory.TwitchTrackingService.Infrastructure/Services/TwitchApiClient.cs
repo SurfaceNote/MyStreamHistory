@@ -256,6 +256,25 @@ public class TwitchApiClient : ITwitchApiClient
         return allStreams;
     }
 
+    public async Task<List<string>> SearchCategoryIdsAsync(string query, CancellationToken cancellationToken = default)
+    {
+        var url = $"https://api.twitch.tv/helix/search/categories?first=20&query={Uri.EscapeDataString(query)}";
+        using var response = await SendWithTokenRetryAsync(
+            token => CreateHelixRequest(HttpMethod.Get, url, token),
+            cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
+            throw new HttpRequestException(
+                $"Failed to search Twitch categories. Status: {response.StatusCode}, Error: {errorContent}");
+        }
+
+        // Only ids are taken: the search returns resized covers and no IGDB id, unlike Get Games.
+        var found = await response.Content.ReadFromJsonAsync<TwitchGameResponseDto>(cancellationToken: cancellationToken);
+        return found?.Data?.Select(category => category.Id).ToList() ?? [];
+    }
+
     public async Task<List<TwitchGameDataDto>> GetGamesAsync(List<string> gameIds, CancellationToken cancellationToken = default)
     {
         if (gameIds == null || gameIds.Count == 0)

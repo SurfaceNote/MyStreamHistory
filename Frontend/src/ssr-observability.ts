@@ -6,7 +6,8 @@ export function pageRoute(path: string): { route: string; language: string } {
   const clean = (match ? path.slice(match[0].length) : path) || '/';
   const language = match?.[1] || 'en';
   if (clean === '/') return { route: '/', language };
-  if (clean === '/games') return { route: clean, language };
+  if (clean === '/games' || clean === '/privacy') return { route: clean, language };
+  if (/^\/profile\/[^/]+\/game\/[^/]+$/.test(clean)) return { route: '/profile/:id/game/:id', language };
   for (const type of ['profile', 'stream', 'game', 'news', 'reviews']) {
     if (clean === '/' + type && (type === 'news' || type === 'reviews')) return { route: clean, language };
     if (new RegExp('^/' + type + '/[^/]+$').test(clean)) return { route: '/' + type + '/:id', language };
@@ -20,6 +21,8 @@ export function apiRoute(url: string): string {
   if (/^\/user\/[^/]+$/.test(path)) return '/user/:id';
   const user = /^\/user\/[^/]+\/(recent-streams|top-viewers|social-links|statistics)$/.exec(path);
   if (user) return '/user/:id/' + user[1];
+  if (/^\/user\/[^/]+\/games\/[^/]+$/.test(path)) return '/user/:id/games/:id';
+  if (/^\/content\/games\/[^/]+$/.test(path)) return '/content/games/:id';
   if (/^\/streams\/[^/]+$/.test(path)) return '/streams/:id';
   if (path === '/games') return path;
   if (/^\/games\/[^/]+$/.test(path)) return '/games/:id';

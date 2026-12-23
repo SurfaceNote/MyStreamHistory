@@ -144,10 +144,11 @@ export class StreamDetailComponent implements OnInit, OnDestroy {
             const from = items[0]?.parsed.x ?? 0;
             return `${this.elapsedMinutes(from)}–${this.elapsedMinutes(Math.min(from + 5, this.durationMinutes))}`;
           },
+          label: item => `${item.dataset.label}: ${this.locale.number(item.parsed.y ?? 0, 0)}`,
           afterLabel: item => this.categoriesInBucket(item.dataIndex).join(' → ')
         } } },
-        scales: { y: { beginAtZero: true, ticks: { color: '#bcb8c6' }, grid: { color: '#ffffff14' } },
-          x: { type: 'linear', min: 0, max: this.durationMinutes, title: { display: true, text: 'Elapsed time', color: '#bcb8c6' },
+        scales: { y: { beginAtZero: true, ticks: { color: '#bcb8c6', precision: 0 }, grid: { color: '#ffffff14' } },
+          x: { type: 'linear', min: 0, max: this.durationMinutes, title: { display: true, text: this.locale.t('ui.elapsedTime'), color: '#bcb8c6' },
             ticks: { color: '#bcb8c6', maxTicksLimit: 8, callback: value => this.elapsedMinutes(Number(value)) }, grid: { display: false } } }
       }
     });
@@ -264,7 +265,6 @@ export class StreamDetailComponent implements OnInit, OnDestroy {
     };
     const lines = [
       this.locale.t('recap.shareTitle', { name: details.streamerDisplayName, date: this.formatDateShort(details.startedAt) }),
-      details.streamTitle ? `“${details.streamTitle}”` : '',
       '',
       '⏱ ' + this.locale.t('recap.shareDuration', { value: this.locale.duration(recap.durationMinutes) }),
       recap.peakViewers != null ? '📈 ' + this.locale.t('recap.sharePeak', { value: recap.peakViewers }) : '',
@@ -338,17 +338,14 @@ export class StreamDetailComponent implements OnInit, OnDestroy {
     const start = new Date(startedAt);
     const end = endedAt ? new Date(endedAt) : new Date();
     const durationMs = end.getTime() - start.getTime();
-    return Math.floor(durationMs / (1000 * 60));
+    return durationMs / (1000 * 60);
   }
 
   formatDuration(startedAt: Date, endedAt?: Date | null): string {
     const start = new Date(startedAt);
     const end = endedAt ? new Date(endedAt) : new Date();
     const durationMs = end.getTime() - start.getTime();
-    const hours = Math.floor(durationMs / (1000 * 60 * 60));
-    const minutes = Math.floor((durationMs % (1000 * 60 * 60)) / (1000 * 60));
-
-    return this.locale.duration(hours * 60 + minutes);
+    return this.locale.duration(durationMs / (1000 * 60));
   }
 
   formatMinutes(minutes: number): string {
@@ -356,11 +353,6 @@ export class StreamDetailComponent implements OnInit, OnDestroy {
     const mins = minutes % 60;
 
     return this.locale.duration(minutes);
-  }
-
-  formatHours(minutes: number): string {
-    const hours = (minutes / 60).toFixed(2);
-    return this.locale.number(Number(hours), 2);
   }
 
   formatPoints(points: number): string {

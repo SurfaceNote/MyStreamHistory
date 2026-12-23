@@ -1,0 +1,63 @@
+<div class="page">
+  @if (isLoading) {
+    <div class="state" role="status"><span class="spinner" aria-hidden="true"></span></div>
+  } @else if (error) {
+    <div class="state">
+      <h1>{{ (error === 'notFound' ? 'error.notFound' : 'game.failedToLoad') | t }}</h1>
+      <p>{{ (error === 'notFound' ? 'streamerGame.notFound' : 'error.unavailable') | t }}</p>
+      <a [routerLink]="['/profile', streamerId] | localPath">{{ 'streamerGame.toProfile' | t }}</a>
+    </div>
+  } @else if (data) {
+    @let game = data.summary;
+    @let streamer = data.streamer;
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a [routerLink]="'/' | localPath">{{ 'game.home' | t }}</a>
+      <span aria-hidden="true">/</span>
+      <a [routerLink]="['/profile', streamerId] | localPath">{{ streamer.streamerDisplayName }}</a>
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">{{ game.name }}</span>
+    </nav>
+
+    <header>
+      <app-game-art class="cover" [src]="game.boxArtUrl" [large]="true" />
+      <div class="heading">
+        <h1>{{ game.name }}</h1>
+        <p class="channel">{{ 'streamerGame.by' | t }}
+          <a [routerLink]="['/profile', streamerId] | localPath">
+            @if (streamer.streamerAvatarUrl) { <img [src]="streamer.streamerAvatarUrl" alt=""> }
+            <strong>{{ streamer.streamerDisplayName }}</strong>
+          </a>
+        </p>
+      </div>
+    </header>
+
+    <dl class="stats">
+      <div><dt>{{ 'game.totalHours' | t }}</dt><dd>{{ 'game.hours' | t: { value: locale.number(streamer.hours, 1) } }}</dd></div>
+      <div><dt>{{ 'game.streams' | t }}</dt><dd>{{ locale.number(streamer.streamsCount, 0) }}</dd></div>
+      <div><dt>{{ 'ui.firstStream' | t }}</dt><dd>{{ locale.startDate(streamer.firstStreamedAt) }}</dd></div>
+      <div><dt>{{ 'ui.lastStream' | t }}</dt><dd>{{ streamer.isLiveWithGame ? ('ui.liveNow' | t) : locale.startDate(streamer.lastStreamedAt) }}</dd></div>
+      @if (streamer.playthrough; as playthrough) {
+        <div><dt>{{ 'game.colPlaythrough' | t }}</dt><dd>{{ statusLabels[playthrough.status] | t }}</dd></div>
+      }
+    </dl>
+
+    <h2>{{ 'streamerGame.streams' | t }} <span>{{ data.streams.length }}</span></h2>
+    <ul>
+      @for (stream of visibleStreams; track stream.id) {
+        <li>
+          <a [routerLink]="['/stream', stream.id] | localPath">
+            <strong>{{ locale.startDate(stream.startedAt) }}</strong>
+            <span class="time">{{ locale.startTime(stream.startedAt) }}</span>
+            @if (stream.isLive) { <span class="live">{{ 'ui.live' | t }}</span> }
+            <span class="minutes">{{ locale.duration(stream.minutes) }} {{ 'streamerGame.onGame' | t }}</span>
+            <span class="arrow" aria-hidden="true">→</span>
+          </a>
+        </li>
+      }
+    </ul>
+    @if (visibleCount < data.streams.length) {
+      <button type="button" (click)="showMore()">{{ 'ui.showOlderStreams' | t }}</button>
+    }
+    <a class="all" [routerLink]="game.twitchId | gamePath: game.name" [state]="{ gameSource: 'streamer_game' }">{{ 'streamerGame.all' | t }} <span aria-hidden="true">→</span></a>
+  }
+</div>

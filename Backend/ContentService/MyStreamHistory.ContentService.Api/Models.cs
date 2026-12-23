@@ -77,11 +77,25 @@ public sealed class PublishedMedia
     public MediaAsset Media { get; set; } = null!;
 }
 
+/// <summary>
+/// A game the publication is about. The link belongs to the translation group, so it is set once for every
+/// language version, and it is not part of the draft: it applies at once, also to published versions.
+/// </summary>
+public sealed class ArticleGame
+{
+    public Guid TranslationGroupId { get; set; }
+    /// <summary>Twitch category id.</summary>
+    public string TwitchId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public int Position { get; set; }
+}
+
 public sealed class ContentDbContext(DbContextOptions<ContentDbContext> options) : DbContext(options)
 {
     public DbSet<Article> Articles => Set<Article>();
     public DbSet<MediaAsset> Media => Set<MediaAsset>();
     public DbSet<PublishedMedia> PublishedMedia => Set<PublishedMedia>();
+    public DbSet<ArticleGame> ArticleGames => Set<ArticleGame>();
 
     // Serialize reference changes and deletion across API replicas and the cleanup worker.
     public async Task<IDbContextTransaction> BeginMediaMutationAsync(CancellationToken cancellationToken = default)
@@ -114,6 +128,13 @@ public sealed class ContentDbContext(DbContextOptions<ContentDbContext> options)
             entity.Property(x => x.Revision).IsConcurrencyToken();
         });
         modelBuilder.Entity<MediaAsset>().HasKey(x => x.Id);
+        modelBuilder.Entity<ArticleGame>(entity =>
+        {
+            entity.HasKey(x => new { x.TranslationGroupId, x.TwitchId });
+            entity.HasIndex(x => x.TwitchId);
+            entity.Property(x => x.TwitchId).HasMaxLength(20);
+            entity.Property(x => x.Name).HasMaxLength(200);
+        });
         modelBuilder.Entity<PublishedMedia>(entity =>
         {
             entity.HasKey(x => new { x.ArticleId, x.MediaId });

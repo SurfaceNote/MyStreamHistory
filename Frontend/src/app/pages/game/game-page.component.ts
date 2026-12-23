@@ -1,7 +1,10 @@
+import { LanguageFlagComponent } from '../../components/language-flag/language-flag.component';
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { GameArtComponent } from '../../components/game-art/game-art.component';
+import { ArticleSummary } from '../../features/content/content.models';
+import { ContentService } from '../../features/content/content.service';
 import { ResponseStatusService } from '../../core/api/response-status.service';
 import { streamLanguageName } from '../../i18n/language-name';
 import { LocaleService } from '../../i18n/locale.service';
@@ -25,16 +28,18 @@ export interface LanguageOption {
 
 /** Below this many streamers a game page is too thin to be worth indexing. */
 const MIN_INDEXED_STREAMERS = 2;
+const MAX_ARTICLES = 3;
 
 @Component({
   selector: 'app-game-page',
-  imports: [TranslatePipe, LocalPathPipe, RouterLink, GameArtComponent],
+  imports: [LanguageFlagComponent, TranslatePipe, LocalPathPipe, RouterLink, GameArtComponent],
   templateUrl: './game-page.component.html',
   styleUrl: './game-page.component.scss'
 })
 export class GamePageComponent implements OnInit, OnDestroy {
   readonly locale = inject(LocaleService);
   private readonly games = inject(GameService);
+  readonly content = inject(ContentService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly seo = inject(SeoService);
@@ -48,7 +53,11 @@ export class GamePageComponent implements OnInit, OnDestroy {
   language: string | null = null;
   sort: GameStreamerSort = 'recent';
 
+  /** News and reviews about the game in the language of the page. */
+  articles: ArticleSummary[] = [];
+
   private routeSub?: Subscription;
+  private articlesSub?: Subscription;
   private gameSub?: Subscription;
 
   readonly statusLabels: Record<PlaythroughStatus, TranslationKey> = {
@@ -79,6 +88,7 @@ export class GamePageComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.routeSub?.unsubscribe();
     this.gameSub?.unsubscribe();
+    this.articlesSub?.unsubscribe();
   }
 
   private load(twitchId: string, segment: string, source: GameLinkSource | 'direct'): void {
@@ -86,6 +96,11 @@ export class GamePageComponent implements OnInit, OnDestroy {
     this.error = null;
     this.game = null;
     this.language = null;
+    this.articles = [];
+    this.articlesSub?.unsubscribe();
+    // An addition to the page: without it the game is still worth showing.
+    this.articlesSub = this.content.aboutGame(twitchId, this.locale.language())
+      .subscribe({ next: page => this.articles = page.items.slice(0, MAX_ARTICLES), error: () => {} });
     this.gameSub?.unsubscribe();
     this.gameSub = this.games.getGamePage(twitchId).subscribe({
       next: game => {
@@ -123,10 +138,12 @@ export class GamePageComponent implements OnInit, OnDestroy {
     const { summary } = game;
     this.seo.update({
       title: this.locale.t('seo.gameTitle', { name: summary.name }),
-      description: this.locale.t('seo.gameDescription', {
-        name: summary.name,
-        streamers: this.locale.plural('streamerCount', summary.channelsCount)
-      }),
+      description: summary.channelsCount
+        ? this.locale.t('seo.gameDescription', {
+          name: summary.name,
+          streamers: this.locale.plural('streamerCount', summary.channelsCount)
+        })
+        : this.locale.t('game.notFound'),
       image: this.boxArt(summary.boxArtUrl),
       noIndex: !summary.isGame || game.streamers.length < MIN_INDEXED_STREAMERS
     });

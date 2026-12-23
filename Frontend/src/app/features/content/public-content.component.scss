@@ -24,3 +24,9 @@ h1 { font-size: clamp(48px, 7vw, 88px); margin: 0; line-height: 1; font-weight: 
 .content-page { padding-top: 32px; } .page-heading { padding-bottom: 24px; margin-bottom: 24px; } h1 { font-size: clamp(32px,4vw,50px); font-weight: 650; letter-spacing: -1.5px; } .card-grid { gap: 16px; } .article-card { border-radius: 8px; background: linear-gradient(120deg,#171e29,#131923); } .card-copy, .article-card:first-child .card-copy { padding: 20px; } .article-card:first-child h2 { font-size: clamp(24px,2.5vw,32px); } .cover-placeholder { background: linear-gradient(90deg,#182442c9,#192a4255),url('/images/profile-landscape.png') center / cover; color: #bacfff; letter-spacing: 3px; }
 
 .article-card { background: var(--panel-fill); border-color: var(--border); border-radius: var(--radius); box-shadow: var(--panel-shadow); }
+
+// The lead card is as tall as the two cards beside it: the picture takes the spare height, not an empty text area.
+.article-card:first-child {
+  img, .cover-placeholder { flex: 1 0 auto; }
+  .card-copy { flex: 0 0 auto; }
+}

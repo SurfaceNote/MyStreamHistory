@@ -54,7 +54,8 @@ describe('Community analytics', () => {
       { provide: CommunityService, useValue: api }, { provide: AnalyticsService, useValue: analytics },
       { provide: AuthService, useValue: { getTwitchIdFromToken: () => '123' } },
       { provide: ActivatedRoute, useValue: { queryParamMap: query } },
-      { provide: Router, useValue: { url: '/analytics/community', navigated: true, events: new Subject(), navigate: jasmine.createSpy('navigate') } }
+      { provide: Router, useValue: { url: '/analytics/community', navigated: true, events: new Subject(), navigate: jasmine.createSpy('navigate'),
+        createUrlTree: (commands: string[]) => commands, serializeUrl: (commands: string[]) => commands.join('/') } }
     ] });
   });
   afterEach(() => {
@@ -75,7 +76,7 @@ describe('Community analytics', () => {
       expect(f.nativeElement.querySelector('h1').textContent).toBe(locale.t('ui.community'));
       expect(f.nativeElement.querySelector('main').lang).toBe(code);
       expect(card(f).textContent).toContain(locale.t('community.segment.core'));
-      expect(card(f).textContent).toContain(locale.t('community.rule.core'));
+      expect(f.nativeElement.querySelector('.rules').textContent).toContain(locale.t('community.rule.core'));
       const chart = Chart.getChart(f.nativeElement.querySelector('canvas'));
       expect(chart?.data.datasets[0].label).toBe(locale.t('community.segment.core'));
       expect(f.nativeElement.querySelector('.period').textContent).toContain(locale.plural('broadcastCount', 3));
@@ -102,9 +103,12 @@ describe('Community analytics', () => {
     const f = create(); f.detectChanges();
     expect(card(f).querySelector('strong')!.textContent).toBe('38');
     expect(card(f).querySelector('.delta')!.textContent).toBe('+4');
-    const lost = card(f, 6);
+    expect(card(f).querySelector<HTMLElement>('.delta')!.dataset['tone']).toBe('good');
+    const lost = card(f, 7);
     expect(lost.textContent).toContain('Left');
-    expect(lost.querySelector('.delta')!.classList).toContain('down');
+    expect(lost.querySelector('.delta')!.textContent).toBe('−2');
+    expect(lost.querySelector<HTMLElement>('.delta')!.dataset['tone']).toBe('good');
+    expect(card(f, 1).querySelector('.delta')).toBeNull();
     expect(f.nativeElement.querySelector('.compared').textContent).toContain('October 2, 2026');
     f.destroy();
   });
@@ -118,6 +122,41 @@ describe('Community analytics', () => {
     expect(last.textContent).toContain('Nobody this time.');
     last.querySelector('.last-count').click();
     expect(api.members).toHaveBeenCalledWith({ segment: 'new', activity: '', search: '' }, null, null);
+    f.destroy();
+  });
+
+  it('compares the last broadcast with a usual one only when there is enough history', () => {
+    const f = create(); f.detectChanges();
+    expect(f.nativeElement.querySelector('.usual')).toBeNull();
+    const point = report.trend[0];
+    api.report.and.returnValue(of(response({ ...report, calculatedAt: '2026-10-18T08:00:00Z',
+      trend: [...[40, 90, 50, 60].map(visitors => ({ ...point, visitors })), report.trend[1]] })));
+    f.componentInstance.load(); f.detectChanges();
+    expect(f.nativeElement.querySelector('.usual').textContent).toContain('55');
+    f.destroy();
+  });
+
+  it('lists the most frequent fading viewers with links to their statistics', () => {
+    const fading = Array.from({ length: 8 }, (_, i) => ({ ...member, twitchUserId: 'f' + i, displayName: 'Fading ' + i, segment: 'fading' as const, missedStreak: 4 }));
+    api.report.and.returnValue(of(response({ ...report, segments: { ...segments, fading: 8 } })));
+    api.members.and.callFake(filter => of({ ...response(), members: filter.segment === 'fading' ? fading : [member] }));
+    const f = create(); f.detectChanges();
+    const items = f.nativeElement.querySelectorAll('.fading-list li');
+    expect(items.length).toBe(6);
+    expect(items[0].textContent).toContain('Missed in a row: 4 streams');
+    expect(items[0].querySelector('a').getAttribute('href')).toBe('/profile/123/viewer/f0');
+    expect(f.componentInstance.members.map(m => m.displayName)).toEqual(['Quiet']);
+    f.nativeElement.querySelector('.fading .text-link').click(); f.detectChanges();
+    expect(f.componentInstance.filter.segment).toBe('fading');
+    expect(f.nativeElement.querySelector('.segment-rule').textContent).toContain('Core members who missed the last 3 streams');
+    f.destroy();
+  });
+
+  it('shows a short message instead of empty charts before the first broadcast', () => {
+    api.report.and.returnValue(of(response({ ...report, totalBroadcasts: 0, segments: {}, previousSegments: null, lastBroadcast: null, trend: [], from: null, asOf: null, windowDates: [], quality: 'insufficient' })));
+    const f = create(); f.detectChanges();
+    expect(f.nativeElement.querySelector('.empty-report').textContent).toContain('No streams yet');
+    expect(f.nativeElement.querySelector('.segment-card, .chart-panel, .participants')).toBeNull();
     f.destroy();
   });
 
@@ -296,6 +335,7 @@ describe('Community analytics', () => {
     expect(status).toContain('Read only');
     expect(status).toContain('last 3 streams');
     expect(card(f).querySelector('strong')!.textContent).toBe('38');
+    expect(f.nativeElement.querySelector('a')).toBeNull();
     f.destroy();
   });
   it('discards an earlier member request when switching channels', () => {

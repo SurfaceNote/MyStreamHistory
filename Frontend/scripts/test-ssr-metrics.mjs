@@ -3,6 +3,9 @@ import { apiRoute, authorizedMetrics, pageRoute, SsrMetrics } from '../src/ssr-o
 
 assert.deepEqual(pageRoute('/ru/profile/123'), { route: '/profile/:id', language: 'ru' });
 assert.deepEqual(pageRoute('/de/'), { route: '/', language: 'de' });
+assert.deepEqual(pageRoute('/ru/profile/123/game/22197-dirt-2'), { route: '/profile/:id/game/:id', language: 'ru' });
+assert.equal(apiRoute('https://api.example/user/123/games/22197'), '/user/:id/games/:id');
+assert.equal(apiRoute('https://api.example/content/games/22197?language=ru'), '/content/games/:id');
 assert.equal(pageRoute('/unknown/private-value').route, '/other');
 assert.equal(apiRoute('https://api.example/user/123/recent-streams?count=10'), '/user/:id/recent-streams');
 assert.equal(apiRoute('https://api.example/content/news/private-slug?language=ru'), '/content/:type/:slug');

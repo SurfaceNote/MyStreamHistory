@@ -103,17 +103,11 @@ export class ViewerStatsComponent implements OnInit, OnDestroy {
   }
 
   formatXp(value: number): string {
-    return this.locale.number(Math.max(0, value), value < 100 ? 1 : 0);
+    return this.locale.number(Math.max(0, value), 0);
   }
 
   formatDate(value: string): string {
-    return new Date(value).toLocaleString(this.locale.locale(), {
-      timeZone: 'UTC', day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
+    return this.locale.startDate(value, { day: 'numeric', month: 'long', year: 'numeric' }) + ' · ' + this.locale.startTime(value);
   }
 
   getCategoryBoxArt(boxArtUrl: string, width: number, height: number): string {

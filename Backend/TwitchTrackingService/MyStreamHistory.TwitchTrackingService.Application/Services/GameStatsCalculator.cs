@@ -33,6 +33,26 @@ public static class GameStatsCalculator
             .ToList();
     }
 
+    public static GameStats WithoutStreams(GameCategoryRow game) => new(
+        new GameSummary(
+            game.TwitchCategoryId, game.TwitchId, game.Name, game.BoxArtUrl, game.IgdbId,
+            TotalHours: 0, HoursLast30Days: 0, StreamsCount: 0, ChannelsCount: 0, Languages: [],
+            LiveCount: 0, CompletedCount: 0, FirstStreamedAt: null, LastStreamedAt: null),
+        []);
+
+    /// <summary>Streams the segments belong to, newest first, with the time spent on the segments' game.</summary>
+    public static IReadOnlyList<GameStreamStats> BuildStreams(IEnumerable<GameSegmentRow> segments, DateTime now) =>
+        segments
+            .GroupBy(s => s.StreamSessionId)
+            .Select(stream => new GameStreamStats(
+                stream.Key,
+                stream.First().SessionStartedAt,
+                stream.First().SessionEndedAt,
+                stream.Any(s => IsOpenOnLiveStream(s, now)),
+                stream.Sum(s => Duration(s, now, DateTime.MinValue))))
+            .OrderByDescending(s => s.StartedAt)
+            .ToList();
+
     private static GameStats BuildGame(
         List<GameSegmentRow> segments,
         Dictionary<(Guid, int), List<GamePlaythroughRow>> playthroughsByGameAndUser,

@@ -38,8 +38,11 @@ builder.Services.AddInfrastructure(builder.Configuration)
         configurator.AddConsumer<GetRecentStreamsConsumer>();
         configurator.AddConsumer<GetAdminStreamsConsumer>();
         configurator.AddConsumer<GetGamePageConsumer>();
+        configurator.AddConsumer<GetStreamerGameConsumer>();
         configurator.AddConsumer<GetGamesCatalogConsumer>();
         configurator.AddConsumer<GetGameSitemapConsumer>();
+        configurator.AddConsumer<SearchTwitchGamesConsumer>();
+        configurator.AddConsumer<AddGameConsumer>();
         configurator.AddConsumer<GetLiveStreamersConsumer>();
         configurator.AddConsumer<GetStreamSessionByIdConsumer>();
         configurator.AddConsumer<GetEventSubSubscriptionsConsumer>();

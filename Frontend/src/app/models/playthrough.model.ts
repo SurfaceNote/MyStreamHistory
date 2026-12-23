@@ -5,7 +5,6 @@ export interface PlaythroughStreamCategory {
   streamSessionId: string;
   twitchCategoryId: string;
   gameName: string;
-  streamTitle: string;
   streamStartedAt: string;
   streamEndedAt?: string | null;
   categoryStartedAt: string;

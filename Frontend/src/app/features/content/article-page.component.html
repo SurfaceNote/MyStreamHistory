@@ -9,5 +9,9 @@
     </header>
     <img class="cover" *ngIf="item.coverId" [src]="item.coverUrl || content.mediaUrl(item.coverId)" [alt]="item.title" />
     <div class="body"><app-content-renderer [node]="item.body" /></div>
+    <section *ngIf="item.games?.length" class="games" [attr.aria-label]="'article.games' | t">
+      <h2>{{ 'article.games' | t }}</h2>
+      <a *ngFor="let game of item.games" [routerLink]="game.twitchId | gamePath: game.name" [state]="{ gameSource: 'article' }">{{ game.name }} <span aria-hidden="true">→</span></a>
+    </section>
   </article>
 </main>

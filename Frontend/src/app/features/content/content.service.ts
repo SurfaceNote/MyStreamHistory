@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE, ANONYMOUS_REQUEST } from '../../core/api/api-base';
 import { Language } from '../../i18n/languages';
-import { Article, ArticleInput, ArticleSummary, ArticleType, MediaAsset, PageResult, PublicArticle } from './content.models';
+import { Article, ArticleGame, ArticleInput, ArticleSummary, ArticleType, MediaAsset, PageResult, PublicArticle } from './content.models';
 
 export const CONTENT_API_BASE = API_BASE;
 
@@ -16,6 +16,11 @@ export class ContentService {
 
   published(type: ArticleType, page = 1, language: Language = 'en'): Observable<PageResult<ArticleSummary>> {
     return this.http.get<PageResult<ArticleSummary>>(this.base, { params: { type, page, language }, context: new HttpContext().set(ANONYMOUS_REQUEST, true) });
+  }
+
+  /** Latest news and reviews about a game. */
+  aboutGame(gameId: string, language: Language): Observable<PageResult<ArticleSummary>> {
+    return this.http.get<PageResult<ArticleSummary>>(`${this.base}/games/${encodeURIComponent(gameId)}`, { params: { language }, context: new HttpContext().set(ANONYMOUS_REQUEST, true) });
   }
 
   publicArticle(type: ArticleType, slug: string, language: Language = 'en'): Observable<PublicArticle> {
@@ -34,6 +39,7 @@ export class ContentService {
   article(id: string): Observable<Article> { return this.http.get<Article>(`${this.base}/admin/articles/${id}`); }
   create(input: ArticleInput): Observable<Article> { return this.http.post<Article>(`${this.base}/admin/articles`, input); }
   save(id: string, input: ArticleInput): Observable<Article> { return this.http.put<Article>(`${this.base}/admin/articles/${id}`, input); }
+  saveGames(id: string, games: ArticleGame[]): Observable<ArticleGame[]> { return this.http.put<ArticleGame[]>(`${this.base}/admin/articles/${id}/games`, games); }
   deleteArticle(id: string, revision: number): Observable<void> { return this.http.delete<void>(`${this.base}/admin/articles/${id}`, { params: { revision } }); }
   publish(id: string, revision: number): Observable<Article> { return this.http.post<Article>(`${this.base}/admin/articles/${id}/publish`, revision); }
   unpublish(id: string, revision: number): Observable<Article> { return this.http.post<Article>(`${this.base}/admin/articles/${id}/unpublish`, revision); }

@@ -37,6 +37,16 @@ public class GameStatsRepository(TwitchTrackingDbContext context) : IGameStatsRe
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<GameCategoryRow>> GetGamesWithoutStreamsAsync(
+        string? categoryTwitchId,
+        CancellationToken cancellationToken = default) =>
+        await context.Set<Domain.Entities.TwitchCategory>()
+            .AsNoTracking()
+            .Where(c => c.IgdbId != null && c.IgdbId != "" && !c.StreamCategories.Any())
+            .Where(c => categoryTwitchId == null || c.TwitchId == categoryTwitchId)
+            .Select(c => new GameCategoryRow(c.Id, c.TwitchId, c.Name, c.BoxArtUrl, c.IgdbId))
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<GamePlaythroughRow>> GetPlaythroughsAsync(
         IReadOnlyCollection<Guid> twitchCategoryIds,
         CancellationToken cancellationToken = default)

@@ -11,12 +11,9 @@ public record GetGamePageQuery(string CategoryTwitchId) : IRequest<GamePageDto>;
 
 public class GetGamePageQueryHandler(ITransportBus bus) : IRequestHandler<GetGamePageQuery, GamePageDto>
 {
-    // Twitch category ids are numeric; anything else cannot be a game we know.
-    private static readonly Regex CategoryIdPattern = new("^[0-9]{1,20}$", RegexOptions.Compiled);
-
     public async Task<GamePageDto> Handle(GetGamePageQuery request, CancellationToken cancellationToken)
     {
-        if (!CategoryIdPattern.IsMatch(request.CategoryTwitchId))
+        if (!GameIds.IsCategoryId(request.CategoryTwitchId))
         {
             throw NotFound();
         }
@@ -29,6 +26,35 @@ public class GetGamePageQueryHandler(ITransportBus bus) : IRequestHandler<GetGam
     }
 
     private static AppException NotFound() => new(ErrorCodes.NotFound, "Game was not found");
+}
+
+public record GetStreamerGameQuery(int TwitchUserId, string CategoryTwitchId) : IRequest<StreamerGameDto>;
+
+public class GetStreamerGameQueryHandler(ITransportBus bus) : IRequestHandler<GetStreamerGameQuery, StreamerGameDto>
+{
+    public async Task<StreamerGameDto> Handle(GetStreamerGameQuery request, CancellationToken cancellationToken)
+    {
+        if (!GameIds.IsCategoryId(request.CategoryTwitchId))
+        {
+            throw NotFound();
+        }
+
+        var response = await bus.SendRequestAsync<GetStreamerGameRequest, GetStreamerGameResponse>(
+            new GetStreamerGameRequest { CategoryTwitchId = request.CategoryTwitchId, TwitchUserId = request.TwitchUserId },
+            cancellationToken);
+
+        return response.Success?.Game ?? throw NotFound();
+    }
+
+    private static AppException NotFound() => new(ErrorCodes.NotFound, "The streamer has not streamed this game");
+}
+
+internal static class GameIds
+{
+    // Twitch category ids are numeric; anything else cannot be a game we know.
+    private static readonly Regex CategoryIdPattern = new("^[0-9]{1,20}$", RegexOptions.Compiled);
+
+    public static bool IsCategoryId(string value) => CategoryIdPattern.IsMatch(value);
 }
 
 public record GetGamesCatalogQuery(GetGamesCatalogRequest Request) : IRequest<GetGamesCatalogResponse>;

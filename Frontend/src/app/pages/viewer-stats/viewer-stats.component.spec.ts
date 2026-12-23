@@ -68,7 +68,7 @@ describe('Viewer statistics', () => {
     expect(card.querySelector('h2')!.textContent).toContain('Neophyte');
     expect(card.querySelector<HTMLImageElement>('app-viewer-level-badge img')!.getAttribute('src')).toBe('/images/levels/2.svg');
     expect(card.querySelector<HTMLElement>('.level-track span')!.style.width).toBe('50%');
-    expect(card.querySelector('.level-meta')!.textContent).toContain('XP to the next level');
+    expect(card.querySelector('.level-meta')!.textContent).toMatch(/^\s*\d+ of 51 XP to level 3\s*$/);
   });
 
   it('shows the maximum level without a next threshold', () => {

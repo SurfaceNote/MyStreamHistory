@@ -17,13 +17,17 @@ public static partial class AdminProxy
         if (method == "GET" && path == "admin/product/overview") return ("gateway", AdminServiceAuthentication.ProductRead);
         if (path == "admin/bots" && method is "GET" or "POST" || method == "DELETE" && BotPath().IsMatch(path))
             return ("gateway", AdminServiceAuthentication.BotsManage);
+        if (path == "admin/games" && method is "GET" or "POST") return ("gateway", AdminServiceAuthentication.GamesManage);
         if (method == "GET" && path is "analytics/community" or "analytics/community/members" or "analytics/community/exclusions" or "analytics/community/overview")
             return ("gateway", AdminServiceAuthentication.CommunityRead);
         if (method == "GET" && MediaPath().IsMatch(path)) return ("content", AdminServiceAuthentication.Content);
+        // The article editor searches the public games catalog.
+        if (method == "GET" && path == "games") return ("gateway", AdminServiceAuthentication.Content);
         if (path == "content/admin/articles" && method is "GET" or "POST"
             || path == "content/admin/media" && method is "GET" or "POST"
             || ArticlePath().IsMatch(path) && method is "GET" or "PUT" or "DELETE"
             || ArticleActionPath().IsMatch(path) && method == "POST"
+            || ArticleGamesPath().IsMatch(path) && method == "PUT"
             || ArticlePreviewPath().IsMatch(path) && method == "GET"
             || AdminMediaPath().IsMatch(path) && method == "DELETE")
             return ("content", AdminServiceAuthentication.Content);
@@ -80,6 +84,8 @@ public static partial class AdminProxy
     private static partial Regex ArticlePath();
     [GeneratedRegex(@"^content/admin/articles/[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}/(?:publish|unpublish|restore|translations)$")]
     private static partial Regex ArticleActionPath();
+    [GeneratedRegex(@"^content/admin/articles/[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}/games$")]
+    private static partial Regex ArticleGamesPath();
     [GeneratedRegex(@"^content/admin/articles/[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}/preview$")]
     private static partial Regex ArticlePreviewPath();
     [GeneratedRegex(@"^content/admin/media/[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$")]

@@ -4,4 +4,9 @@ export interface StreamerShortDTO {
     displayName: string;
     avatar: string;
     isLive?: boolean;
+    /** Latest recorded stream; absent for channels without one and in older API responses. */
+    lastStreamAt?: string;
+    lastGame?: string;
+    /** ISO 639-1 code from Twitch, or "other". */
+    lastStreamLanguage?: string;
 }

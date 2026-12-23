@@ -7,3 +7,7 @@
 <div id="main-content" tabindex="-1">
   <router-outlet />
 </div>
+
+@if (!isOverlayRoute) {
+  <app-footer />
+}

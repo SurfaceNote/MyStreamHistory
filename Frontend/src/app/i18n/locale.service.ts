@@ -31,11 +31,14 @@ export class LocaleService {
   private manualPreference: Language | undefined;
   private hydrated = false;
   private readonly preferenceRevision = signal(0);
+  /** UTC on the server and in the first browser render, then the visitor's own zone. */
+  private readonly timeZone = signal('UTC');
   constructor() {
     const location = this.document.location;
     this.setUrl((location?.pathname || '/') + (location?.search || '') + (location?.hash || ''));
     afterNextRender(() => {
       this.hydrated = true;
+      this.timeZone.set(Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
       // Preserve preferences stored by earlier versions, without replacing a cookie.
       const saved = this.savedLanguage();
       let cookie: Language | undefined;
@@ -113,7 +116,9 @@ export class LocaleService {
     if (language !== 'en') void this.router.navigateByUrl(localizedPath(url, language), { replaceUrl: true });
   }
   publicLanguage(): Language {
-    if (isPublicPath(this.currentUrl()) || (isServicePath(this.currentUrl()) && this.hydrated)) return this.language();
+    const url = this.currentUrl();
+    // A prefixed address without a page (404) is still shown in its language, so its links keep it.
+    if (isPublicPath(url) || languageFromUrl(url) !== 'en' || (isServicePath(url) && this.hydrated)) return this.language();
     return this.savedLanguage() || this.preferred;
   }
   path(value: string | readonly unknown[], language = this.publicLanguage()): string {
@@ -149,11 +154,32 @@ export class LocaleService {
   number(value: number, maximumFractionDigits = 1): string {
     return new Intl.NumberFormat(this.locale(), { maximumFractionDigits }).format(value);
   }
+  /** Date a stream started, in the same zone as `startTime`. */
+  startDate(value: string | Date, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }): string {
+    return new Date(value).toLocaleDateString(this.locale(), { ...options, timeZone: this.timeZone() });
+  }
+  /** Short date for tight places: the year is shown only when it is not the current one. */
+  startDay(value: string | Date): string {
+    const sameYear = new Date(value).getUTCFullYear() === new Date().getUTCFullYear();
+    return this.startDate(value, { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
+  }
+  /** Time a stream started; marked as UTC until the visitor's zone is known. */
+  startTime(value: string | Date): string {
+    const zone = this.timeZone();
+    return new Date(value).toLocaleTimeString(this.locale(), {
+      hour: '2-digit', minute: '2-digit', timeZone: zone, ...(zone === 'UTC' ? { timeZoneName: 'short' } : {})
+    });
+  }
   duration(minutes: number): string {
+    if (minutes > 0 && minutes < 1) return this.t('duration.lessThanMinute');
     const total = Math.max(0, Math.floor(minutes));
     const hours = Math.floor(total / 60);
     return hours ? this.t('duration.hoursMinutes', { hours: this.number(hours, 0), minutes: this.number(total % 60, 0) })
       : this.t('duration.minutes', { minutes: this.number(total, 0) });
+  }
+  /** Whole hours for long totals, but never "0 h" for someone who was there for some minutes. */
+  roughDuration(minutes: number): string {
+    return minutes >= 60 ? this.number(Math.floor(minutes / 60), 0) + ' ' + this.t('unit.hours') : this.duration(minutes);
   }
   countLabel(noun: 'streams' | 'games' | 'hours' | 'chatAccounts' | 'uniqueChatAccounts' | 'uniqueViewers' | 'minutes', count: number): string {
     const category = new Intl.PluralRules(this.locale()).select(count);

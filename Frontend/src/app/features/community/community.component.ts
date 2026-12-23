@@ -4,7 +4,7 @@ import { LocaleService, LocalizedMessage } from '../../i18n/locale.service';
 import { afterNextRender, ChangeDetectorRef, Component, effect, ElementRef, inject, Input, NgZone, OnDestroy, untracked, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Chart, ChartDataset, registerables } from 'chart.js';
 import { debounceTime, distinctUntilChanged, map, Subject, Subscription } from 'rxjs';
 import { CommunityService } from './community.service';
@@ -29,11 +29,17 @@ export const SEGMENTS: SegmentInfo[] = [
   { id: 'lost', label: 'community.segment.lost', rule: 'community.rule.lost', color: '#ec6a6a' },
   { id: 'oneTime', label: 'community.segment.oneTime', rule: 'community.rule.oneTime', color: '#8c96a8' }
 ];
+const GROUPS: { label: TranslationKey; segments: SegmentInfo[] }[] = ([
+  ['community.group.steady', ['core', 'regular', 'occasional']],
+  ['community.group.arriving', ['new', 'returned', 'oneTime']],
+  ['community.group.leaving', ['fading', 'lost']]
+] as [TranslationKey, CommunitySegment[]][]).map(([label, ids]) => ({ label, segments: ids.map(id => SEGMENTS.find(s => s.id === id)!) }));
+const FADING_SHOWN = 6;
 const DEFAULT_SERIES: CommunitySegment[] = ['core', 'regular', 'occasional', 'fading'];
 type ChartMode = 'segments' | 'flow' | 'visitors';
 
 @Component({
-  selector: 'app-community', imports: [TranslatePipe, CommonModule, FormsModule], host: { '[class.embedded]': 'embedded' },
+  selector: 'app-community', imports: [TranslatePipe, CommonModule, FormsModule, RouterLink], host: { '[class.embedded]': 'embedded' },
   templateUrl: './community.component.html', styleUrl: './community.component.scss'
 })
 export class CommunityComponent implements OnDestroy {
@@ -54,11 +60,13 @@ export class CommunityComponent implements OnDestroy {
   private destroyed = false;
   private reported = false;
   private memberRequest?: Subscription;
+  private fadingRequest?: Subscription;
   private reportRequest?: Subscription;
   private exclusionsRequest?: Subscription;
   private timeZoneSynced = false;
   private responseReadOnly = false;
   readonly segments = SEGMENTS;
+  readonly groups = GROUPS;
   readonly segmentInfo = Object.fromEntries(SEGMENTS.map(s => [s.id, s])) as Record<CommunitySegment, SegmentInfo>;
   /** Inside the admin panel: the host page owns the heading and the channel picker. */
   @Input() embedded = false;
@@ -66,6 +74,10 @@ export class CommunityComponent implements OnDestroy {
   get ownerId(): string { return this.auth.getTwitchIdFromToken() || ''; }
   get readOnly(): boolean { return this.auth.isAdmin() || this.responseReadOnly || !!this.channelId; }
   report: CommunityReport | null = null;
+  /** Viewers of a usual stream: the median of up to 20 streams before the last one. */
+  usualVisitors: number | null = null;
+  /** The most frequent guests among the fading viewers, regardless of the filters of the list below. */
+  fading: CommunityMember[] = [];
   members: CommunityMember[] = [];
   membersTotal: number | null = null;
   exclusions: CommunityResponse['exclusions'] = [];
@@ -100,12 +112,12 @@ export class CommunityComponent implements OnDestroy {
 
   private openChannel(id: string | null): void {
     clearTimeout(this.poll);
-    this.reportRequest?.unsubscribe(); this.memberRequest?.unsubscribe(); this.exclusionsRequest?.unsubscribe();
+    this.reportRequest?.unsubscribe(); this.memberRequest?.unsubscribe(); this.fadingRequest?.unsubscribe(); this.exclusionsRequest?.unsubscribe();
     this.channelRequests.unsubscribe(); this.channelRequests = new Subscription();
     this.chart?.destroy(); this.chart = undefined;
     this.channelId = id && id !== this.ownerId ? id : null;
     this.responseReadOnly = false;
-    this.report = null; this.members = []; this.membersTotal = null; this.exclusions = []; this.nextCursor = null;
+    this.report = null; this.usualVisitors = null; this.fading = []; this.members = []; this.membersTotal = null; this.exclusions = []; this.nextCursor = null;
     this.filter = { segment: '', activity: '', search: '' };
     this.timeZoneSynced = false; this.reported = false;
     this.saving = false; this.membersLoading = false; this.settingsError = '';
@@ -149,14 +161,17 @@ export class CommunityComponent implements OnDestroy {
     }
     const changed = this.report?.calculatedAt !== report.calculatedAt;
     this.report = report;
+    this.usualVisitors = this.median(report.trend.slice(-21, -1).map(p => p.visitors));
     this.loading = false;
     if (report.recalculating) {
-      this.memberRequest?.unsubscribe();
+      this.memberRequest?.unsubscribe(); this.fadingRequest?.unsubscribe();
+      this.fading = [];
       this.membersLoading = false;
       this.members = []; this.membersTotal = null; this.nextCursor = null;
       this.poll = setTimeout(() => this.load(true), 5000);
     } else {
       if (changed || this.members.length === 0) this.loadMembers();
+      if (changed) this.loadFading(report);
       this.poll = setTimeout(() => this.load(true), 60000);
       if (!this.readOnly && report.calculatedAt && !this.reported) {
         this.reported = true;
@@ -202,6 +217,14 @@ export class CommunityComponent implements OnDestroy {
       error: () => { this.membersLoading = false; this.error = 'community.loadMembersFailed'; this.cdr.markForCheck(); }
     });
   }
+  private loadFading(report: CommunityReport): void {
+    this.fadingRequest?.unsubscribe();
+    if (!report.segments.fading) { this.fading = []; return; }
+    this.fadingRequest = this.api.members({ segment: 'fading', activity: '', search: '' }, null, this.channelId).subscribe({
+      next: response => { this.fading = response.members.slice(0, FADING_SHOWN); this.cdr.markForCheck(); },
+      error: () => { this.fading = []; this.cdr.markForCheck(); }
+    });
+  }
   loadExclusions(): void {
     this.exclusionsRequest?.unsubscribe();
     this.exclusionsRequest = this.api.exclusions(this.channelId).subscribe({
@@ -234,6 +257,24 @@ export class CommunityComponent implements OnDestroy {
   delta(segment: CommunitySegment): number | null {
     const prior = this.report?.previousSegments;
     return prior ? (this.count(segment) ?? 0) - (prior[segment] ?? 0) : null;
+  }
+  /** Fewer fading or lost viewers is good news; a change in one-time guests is neither good nor bad. */
+  deltaTone(segment: CommunitySegment): 'good' | 'bad' | null {
+    const change = this.delta(segment);
+    if (!change || segment === 'oneTime') return null;
+    return change > 0 === (segment !== 'fading' && segment !== 'lost') ? 'good' : 'bad';
+  }
+  total(): number { return SEGMENTS.reduce((sum, s) => sum + (this.count(s.id) ?? 0), 0); }
+  isEmpty(report: CommunityReport): boolean { return !report.recalculating && !report.totalBroadcasts; }
+  private median(values: number[]): number | null {
+    if (values.length < 3) return null;
+    const sorted = [...values].sort((a, b) => a - b);
+    return Math.round((sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.ceil((sorted.length - 1) / 2)]) / 2);
+  }
+  /** The admin application has no viewer pages. */
+  viewerPath(viewerId: string): string | null {
+    const channel = this.channelId || this.ownerId;
+    return this.embedded || !channel ? null : this.locale.path(`/profile/${channel}/viewer/${viewerId}`);
   }
   deltaLabel(value: number): string { return (value > 0 ? '+' : value < 0 ? '−' : '±') + this.locale.number(Math.abs(value), 0); }
   /** Core and regular cannot be determined until the channel has enough broadcasts. */
@@ -301,7 +342,7 @@ export class CommunityComponent implements OnDestroy {
       datasets = SEGMENTS.filter(s => this.visibleSeries.has(s.id)).map(s => ({
         type: 'line' as const, label: this.locale.t(s.label), data: points.map(p => p.segments[s.id] ?? null),
         borderColor: s.color, backgroundColor: s.color + (this.stacked ? '55' : '18'), fill: this.stacked ? 'stack' : false,
-        tension: .25, pointRadius: points.length > 30 ? 0 : 2, pointHoverRadius: 4, borderWidth: 2,
+        cubicInterpolationMode: 'monotone' as const, pointRadius: points.length > 30 ? 0 : 2, pointHoverRadius: 4, borderWidth: 2,
         segment: { borderDash: ctx => dashed(ctx.p1DataIndex) }
       }));
     } else if (this.chartMode === 'flow') {
@@ -318,7 +359,7 @@ export class CommunityComponent implements OnDestroy {
     } else {
       datasets = [{
         type: 'line', label: this.locale.t('community.chart.visitors'), data: points.map(p => p.visitors),
-        borderColor: '#6f9bff', backgroundColor: '#6f9bff22', fill: true, tension: .25, pointRadius: points.length > 30 ? 0 : 2, borderWidth: 2
+        borderColor: '#6f9bff', backgroundColor: '#6f9bff22', fill: true, cubicInterpolationMode: 'monotone', pointRadius: points.length > 30 ? 0 : 2, borderWidth: 2
       }];
     }
     const stackedLines = this.chartMode === 'segments' && this.stacked;
@@ -350,6 +391,6 @@ export class CommunityComponent implements OnDestroy {
     });
   }
   ngOnDestroy(): void {
-    this.destroyed = true; clearTimeout(this.poll); this.reportRequest?.unsubscribe(); this.memberRequest?.unsubscribe(); this.exclusionsRequest?.unsubscribe(); this.channelRequests.unsubscribe(); this.subscriptions.unsubscribe(); this.chart?.destroy();
+    this.destroyed = true; clearTimeout(this.poll); this.reportRequest?.unsubscribe(); this.memberRequest?.unsubscribe(); this.fadingRequest?.unsubscribe(); this.exclusionsRequest?.unsubscribe(); this.channelRequests.unsubscribe(); this.subscriptions.unsubscribe(); this.chart?.destroy();
   }
 }

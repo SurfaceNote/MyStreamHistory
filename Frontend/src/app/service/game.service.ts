@@ -5,7 +5,7 @@ import { API_BASE, ANONYMOUS_REQUEST } from '../core/api/api-base';
 import { ApiResponse } from '../core/api/api-response.model';
 import { unwrapData } from '../core/api/api-operators';
 import { API_ENDPOINTS } from '../constants/api-endpoints';
-import { GamePage, GamesCatalog, GamesCatalogQuery } from '../models/game.model';
+import { GamePage, GamesCatalog, GamesCatalogQuery, StreamerGame } from '../models/game.model';
 
 @Injectable({ providedIn: 'root' })
 export class GameService {
@@ -16,6 +16,12 @@ export class GameService {
     return this.http.get<ApiResponse<GamePage>>(this.endpoint(API_ENDPOINTS.GAME(twitchId)), {
       context: new HttpContext().set(ANONYMOUS_REQUEST, true)
     }).pipe(unwrapData<GamePage>());
+  }
+
+  getStreamerGame(streamerId: string, gameId: string): Observable<StreamerGame> {
+    return this.http.get<ApiResponse<StreamerGame>>(this.endpoint(API_ENDPOINTS.STREAMER_GAME(streamerId, gameId)), {
+      context: new HttpContext().set(ANONYMOUS_REQUEST, true)
+    }).pipe(unwrapData<StreamerGame>());
   }
 
   getCatalog(query: GamesCatalogQuery): Observable<GamesCatalog> {

@@ -15,13 +15,14 @@ import { Subject, debounceTime, firstValueFrom, takeUntil } from 'rxjs';
 import { ContentService } from './content.service';
 import { Article, ArticleInput, ContentNode, MediaAsset } from './content.models';
 import { PrivateMediaThumbComponent } from './private-media-thumb.component';
+import { ArticleGamesComponent } from './article-games.component';
 import { YoutubeVideo } from './youtube.extension';
 import { youtubeVideoId } from './youtube';
 
 @Component({
   selector: 'app-article-editor',
   standalone: true,
-  imports: [TranslatePipe, CommonModule, FormsModule, RouterLink, PrivateMediaThumbComponent],
+  imports: [TranslatePipe, CommonModule, FormsModule, RouterLink, PrivateMediaThumbComponent, ArticleGamesComponent],
   templateUrl: './article-editor.component.html',
   styleUrl: './article-editor.component.scss'
 })

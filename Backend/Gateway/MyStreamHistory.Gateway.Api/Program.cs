@@ -218,6 +218,9 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("AdminBotsManage", policy => policy
         .AddAuthenticationSchemes(AdminServiceAuthentication.Scheme).RequireAuthenticatedUser()
         .RequireClaim(AdminServiceAuthentication.PermissionClaim, AdminServiceAuthentication.BotsManage));
+    options.AddPolicy("AdminGamesManage", policy => policy
+        .AddAuthenticationSchemes(AdminServiceAuthentication.Scheme).RequireAuthenticatedUser()
+        .RequireClaim(AdminServiceAuthentication.PermissionClaim, AdminServiceAuthentication.GamesManage));
 });
 
 var app = builder.Build();

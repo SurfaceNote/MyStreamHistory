@@ -180,7 +180,6 @@
                 <label class="stream-option">
                   <input type="checkbox" [checked]="isSelected(streamCategory.streamCategoryId)"
                     (change)="toggleStreamCategory(streamCategory.streamCategoryId, $any($event.target).checked)">
-                  <span class="stream-title">{{ streamCategory.streamTitle || ('ui.untitledStream' | t) }}</span>
                   <span class="stream-date">{{ formatStreamCategoryDate(streamCategory.categoryStartedAt) }}</span>
                 </label>
               }

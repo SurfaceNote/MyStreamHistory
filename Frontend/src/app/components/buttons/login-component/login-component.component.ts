@@ -1,4 +1,5 @@
 import { LocaleService } from '../../../i18n/locale.service';
+import { TranslationKey } from '../../../i18n/translations';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { Component, inject, Input } from '@angular/core';
 import { AuthService } from '../../../auth/auth.service';
@@ -15,6 +16,8 @@ export class LoginComponentComponent {
   @Input() compact = false;
   /** Where the button is shown, reported with `login_start`. */
   @Input() placement = 'unknown';
+  /** Replaces the usual "Sign in with Twitch" text. */
+  @Input() label?: TranslationKey;
   private authService = inject(AuthService);
   private analytics = inject(AnalyticsService);
   private leaving = false;

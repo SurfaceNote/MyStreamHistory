@@ -423,3 +423,4 @@
 }
 .level-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; margin-top: 0.5rem; color: #9daac1; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
 @media (max-width: 560px) { .level-card { grid-template-columns: auto minmax(0, 1fr); padding: 1rem; gap: 0.9rem; .next-level { display: none; } } }
+

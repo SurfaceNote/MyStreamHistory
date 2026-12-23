@@ -16,8 +16,9 @@ export interface GameSummary {
   languages: string[];
   liveCount: number;
   completedCount: number;
-  firstStreamedAt: string;
-  lastStreamedAt: string;
+  /** Null, like the last date, for a game added in the admin panel that nobody has streamed yet. */
+  firstStreamedAt: string | null;
+  lastStreamedAt: string | null;
 }
 
 export interface GamePlaythrough {
@@ -39,6 +40,24 @@ export interface GameStreamer {
   lastStreamedAt: string;
   isLiveWithGame: boolean;
   playthrough?: GamePlaythrough | null;
+}
+
+/** One streamer's history with one game (`GET /user/{id}/games/{gameId}`). */
+export interface StreamerGame {
+  /** The game across the whole site. */
+  summary: GameSummary;
+  streamer: GameStreamer;
+  /** Newest first. */
+  streams: StreamerGameStream[];
+}
+
+export interface StreamerGameStream {
+  id: string;
+  startedAt: string;
+  endedAt?: string | null;
+  isLive: boolean;
+  /** Minutes spent on the game, not the length of the whole stream. */
+  minutes: number;
 }
 
 export type GamesCatalogFilter = 'all' | 'live' | 'completed';

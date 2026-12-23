@@ -38,6 +38,25 @@ public class GetAllUsersQueryHandlerTests
     }
 
     [Fact]
+    public async Task AddsTheLatestStreamOnlyToChannelsThatHaveOne()
+    {
+        var startedAt = new DateTime(2026, 12, 21, 18, 0, 0, DateTimeKind.Utc);
+        var bus = new DirectoryBus(
+            [new UserDto { TwitchId = 1, DisplayName = "A" }, new UserDto { TwitchId = 2, DisplayName = "B" }],
+            new GetLiveStreamersResponseContract
+            {
+                LatestStreams = [new LatestStreamDto { TwitchUserId = 1, StartedAt = startedAt, CategoryName = "Black Book", Language = "ru" }]
+            });
+
+        var result = await new GetAllUsersQueryHandler(bus).Handle(new GetAllUsersQuery(), default);
+
+        Assert.Equal((startedAt, "Black Book", "ru"), (result[0].LastStreamAt, result[0].LastGame, result[0].LastStreamLanguage));
+        Assert.Null(result[1].LastStreamAt);
+        Assert.Null(result[1].LastGame);
+        Assert.Null(result[1].LastStreamLanguage);
+    }
+
+    [Fact]
     public async Task EmptyDirectoryDoesNotRequestLiveStatus()
     {
         var bus = new DirectoryBus([], new GetLiveStreamersResponseContract());

@@ -113,6 +113,30 @@ namespace MyStreamHistory.ContentService.Api.Migrations
                     b.ToTable("Articles");
                 });
 
+            modelBuilder.Entity("MyStreamHistory.ContentService.Api.ArticleGame", b =>
+                {
+                    b.Property<Guid>("TranslationGroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TwitchId")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.HasKey("TranslationGroupId", "TwitchId");
+
+                    b.HasIndex("TwitchId");
+
+                    b.ToTable("ArticleGames");
+                });
+
             modelBuilder.Entity("MyStreamHistory.ContentService.Api.MediaAsset", b =>
                 {
                     b.Property<Guid>("Id")

@@ -28,6 +28,25 @@ public class GameStatsCalculatorTests
     }
 
     [Fact]
+    public void StreamsOfAGameGoNewestFirstWithTheTimeSpentOnIt()
+    {
+        var older = Guid.NewGuid();
+        var live = Guid.NewGuid();
+        var streams = GameStatsCalculator.BuildStreams(
+        [
+            Segment(1, older, Now.AddDays(-2), hours: 1),
+            Segment(1, older, Now.AddDays(-2).AddHours(2), hours: 1.5),
+            Segment(1, live, Now.AddHours(-1), hours: null, sessionLive: true)
+        ], Now);
+
+        Assert.Equal(new[] { live, older }, streams.Select(s => s.StreamSessionId));
+        Assert.True(streams[0].IsLiveWithGame);
+        Assert.Equal(1, streams[0].Hours, 3);
+        Assert.False(streams[1].IsLiveWithGame);
+        Assert.Equal(2.5, streams[1].Hours, 3);
+    }
+
+    [Fact]
     public void SummaryCountsChannelsStreamsAndDates()
     {
         var first = Now.AddDays(-40);
@@ -208,7 +227,8 @@ public class GameStatsCalculatorTests
                     TwitchCategoryId = JustChatting, CategoryTwitchId = "509658", Name = "Just Chatting", IgdbId = null
                 }
             ]),
-            [nameof(IGameStatsRepository.GetPlaythroughsAsync)] = _ => Task.FromResult<IReadOnlyList<GamePlaythroughRow>>([])
+            [nameof(IGameStatsRepository.GetPlaythroughsAsync)] = _ => Task.FromResult<IReadOnlyList<GamePlaythroughRow>>([]),
+            [nameof(IGameStatsRepository.GetGamesWithoutStreamsAsync)] = _ => Task.FromResult<IReadOnlyList<GameCategoryRow>>([])
         });
 
         var catalog = await new GameStatsService(repository).GetCatalogAsync();
@@ -221,7 +241,8 @@ public class GameStatsCalculatorTests
     {
         var repository = Fake<IGameStatsRepository>.Create(new()
         {
-            [nameof(IGameStatsRepository.GetSegmentsAsync)] = _ => Task.FromResult<IReadOnlyList<GameSegmentRow>>([])
+            [nameof(IGameStatsRepository.GetSegmentsAsync)] = _ => Task.FromResult<IReadOnlyList<GameSegmentRow>>([]),
+            [nameof(IGameStatsRepository.GetGamesWithoutStreamsAsync)] = _ => Task.FromResult<IReadOnlyList<GameCategoryRow>>([])
         });
 
         Assert.Null(await new GameStatsService(repository).GetGameAsync("404"));

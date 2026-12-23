@@ -2,6 +2,9 @@ import { Language } from '../../i18n/languages';
 export interface ArticleTranslation { id: string; language: Language; type: ArticleType; slug: string; path: string; publishedAt: string | null; }
 export type ArticleType = 'news' | 'review';
 
+/** A game the publication is about; shared by all its language versions. */
+export interface ArticleGame { twitchId: string; name: string; }
+
 export interface ContentNode {
   type: string;
   text?: string;
@@ -29,6 +32,8 @@ export interface Article extends ArticleInput {
   translationGroupId: string;
   translations: ArticleTranslation[];
   slugLocked: boolean;
+  /** Absent in responses of an older Content Service. */
+  games?: ArticleGame[];
   publishedAt: string | null;
   updatedAt: string;
 }
@@ -54,6 +59,7 @@ export interface PublicArticle extends Omit<ArticleInput, 'revision'> {
   id: string;
   coverUrl?: string | null;
   publishedAt: string;
+  games?: ArticleGame[];
 }
 
 export interface PageResult<T> {

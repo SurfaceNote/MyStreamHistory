@@ -38,7 +38,6 @@ export interface ViewerFavoriteCategory {
 
 export interface ViewerStreamHistory {
     streamSessionId: string;
-    streamTitle?: string | null;
     startedAt: string;
     endedAt?: string | null;
     durationMinutes: number;

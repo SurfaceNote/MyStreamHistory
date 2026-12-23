@@ -8,7 +8,7 @@ public class GetGamePageRequest
 
 public class GetGamePageResponse
 {
-    /// <summary>Null when nobody on the site has streamed the category.</summary>
+    /// <summary>Null when the site does not know the game. A game nobody has streamed yet has no streamers.</summary>
     public GamePageDto? Game { get; set; }
 }
 
@@ -39,7 +39,7 @@ public enum GamesCatalogSort
     Hours = 2
 }
 
-/// <summary>Games catalog: every game streamed on the site; non-game categories are left out.</summary>
+/// <summary>Games catalog: games streamed on the site or added by an administrator; non-game categories are left out.</summary>
 public class GetGamesCatalogRequest
 {
     /// <summary>Case-insensitive part of the game name.</summary>
@@ -101,8 +101,9 @@ public class GameSummaryDto
     /// <summary>Streamers who have completed the game.</summary>
     public int CompletedCount { get; set; }
 
-    public DateTime FirstStreamedAt { get; set; }
-    public DateTime LastStreamedAt { get; set; }
+    /// <summary>Null, like the last date, while nobody has streamed the game.</summary>
+    public DateTime? FirstStreamedAt { get; set; }
+    public DateTime? LastStreamedAt { get; set; }
 }
 
 public class GameStreamerDto
@@ -129,6 +130,90 @@ public class GamePlaythroughDto
     public string Status { get; set; } = "";
     public string Title { get; set; } = "";
     public int StreamsCount { get; set; }
+}
+
+/// <summary>One streamer's history with one game: every stream they played it on.</summary>
+public class GetStreamerGameRequest
+{
+    public string CategoryTwitchId { get; set; } = "";
+    public int TwitchUserId { get; set; }
+}
+
+public class GetStreamerGameResponse
+{
+    /// <summary>Null when the streamer has not streamed the category.</summary>
+    public StreamerGameDto? Game { get; set; }
+}
+
+public class StreamerGameDto
+{
+    /// <summary>The game across the whole site, as on its own page.</summary>
+    public GameSummaryDto Summary { get; set; } = new();
+    public GameStreamerDto Streamer { get; set; } = new();
+
+    /// <summary>Newest first.</summary>
+    public List<StreamerGameStreamDto> Streams { get; set; } = [];
+}
+
+public class StreamerGameStreamDto
+{
+    public Guid Id { get; set; }
+    public DateTime StartedAt { get; set; }
+    public DateTime? EndedAt { get; set; }
+
+    /// <summary>The game is being streamed right now.</summary>
+    public bool IsLive { get; set; }
+
+    /// <summary>Minutes spent on the game, not the length of the whole stream.</summary>
+    public int Minutes { get; set; }
+}
+
+/// <summary>Admin: searches Twitch categories by name, to add a game nobody has streamed yet.</summary>
+public class SearchTwitchGamesRequest
+{
+    public string Query { get; set; } = "";
+}
+
+public class SearchTwitchGamesResponse
+{
+    /// <summary>False when Twitch could not be asked.</summary>
+    public bool Available { get; set; }
+    public List<TwitchGameDto> Games { get; set; } = [];
+}
+
+public class TwitchGameDto
+{
+    public string TwitchId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string BoxArtUrl { get; set; } = "";
+
+    /// <summary>False for categories without an IGDB id: the site does not show them as games.</summary>
+    public bool IsGame { get; set; }
+
+    /// <summary>The game already has a page on the site.</summary>
+    public bool OnSite { get; set; }
+}
+
+/// <summary>Admin: adds a game by its Twitch category id; its data comes from Twitch, as for streamed games.</summary>
+public class AddGameRequest
+{
+    public string TwitchId { get; set; } = "";
+}
+
+public enum AddGameResult
+{
+    Added = 0,
+    AlreadyOnSite = 1,
+    /// <summary>Twitch returned nothing for the id: it is unknown or Twitch is unavailable.</summary>
+    NotFound = 2,
+    /// <summary>The category has no IGDB id.</summary>
+    NotAGame = 3
+}
+
+public class AddGameResponse
+{
+    public AddGameResult Result { get; set; }
+    public TwitchGameDto? Game { get; set; }
 }
 
 /// <summary>Asks for the game pages that search engines may index.</summary>

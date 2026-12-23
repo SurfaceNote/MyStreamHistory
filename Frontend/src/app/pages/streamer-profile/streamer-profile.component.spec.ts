@@ -480,11 +480,11 @@ describe('StreamerProfileComponent', () => {
     const element: HTMLElement = fixture.nativeElement;
 
     // The overview shows the current playthrough on the shelf.
-    expect(element.querySelector('.shelf-item .game-card-link')!.getAttribute('href')).toBe('/game/123-hollow-knight');
+    expect(element.querySelector('.shelf-item .game-card-link')!.getAttribute('href')).toBe('/profile/1/game/123-hollow-knight');
     expect(element.querySelector('.shelf-item')!.classList).toContain('has-game-link');
     component.selectSection('Games');
     fixture.detectChanges();
-    expect(element.querySelector('.game-tile .game-card-link')!.getAttribute('href')).toBe('/game/107-game-7');
+    expect(element.querySelector('.game-tile .game-card-link')!.getAttribute('href')).toBe('/profile/1/game/107-game-7');
   });
 
   it('labels replays by run number instead of the stored playthrough title', () => {

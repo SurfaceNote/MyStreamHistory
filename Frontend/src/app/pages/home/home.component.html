@@ -1,10 +1,54 @@
 <main class="directory-page">
   <section class="intro" aria-labelledby="page-title">
-    <div>
+    <div class="intro-text">
       <p class="eyebrow">{{ 'ui.twitchHistoryAnalytics' | t }}</p>
-      <h1 id="page-title">{{ 'ui.yourStreamingWorld' | t }}<br><span>{{ 'ui.allInOnePlace' | t }}</span></h1>
+      <h1 id="page-title">{{ 'home.title1' | t }}<br><span>{{ 'home.title2' | t }}</span></h1>
+      <p class="intro-copy">{{ 'home.intro' | t }}</p>
+      <div class="intro-actions" [attr.aria-busy]="!authReady">
+        <span *ngIf="!authReady" class="auth-placeholder" aria-hidden="true"></span>
+        <app-login-component *ngIf="authReady && !isLoggedIn" placement="home" label="home.connect" />
+        <a *ngIf="authReady && isLoggedIn" [routerLink]="(['/profile', twitchId]) | localPath" class="primary-button">{{ 'ui.openMyProfile' | t }}</a>
+        @if (exampleId; as id) {
+          <a class="secondary-button" [routerLink]="(['/profile', id]) | localPath" (click)="trackExample('button')">{{ 'home.seeExample' | t }}</a>
+        }
+      </div>
+      <p class="intro-note">{{ 'ui.freeForever' | t }}</p>
     </div>
-    <p class="intro-copy">{{ 'ui.exploreChannelsRevisitBroadcastsAndDiscoverTheGamesAndCommunitiesBehindEveryStream' | t }}</p>
+
+    @if (example; as e) {
+      <a class="example" [routerLink]="(['/profile', e.streamer.twitchId]) | localPath" (click)="trackExample('card')">
+        <span class="example-head">
+          <span class="avatar-wrap" aria-hidden="true">
+            <span class="avatar-initial">{{ e.streamer.displayName.charAt(0) }}</span>
+            @if (e.streamer.avatar) { <img [src]="e.streamer.avatar" alt="" (error)="$any($event.target).hidden = true"> }
+          </span>
+          <span class="example-name"><small>{{ 'home.example' | t }}</small><strong>{{ e.streamer.displayName }}</strong></span>
+          <svg class="row-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
+        </span>
+        <span class="example-totals">
+          <span><b>{{ locale.number(e.hours, 0) }}</b> {{ locale.countLabel('hours', e.hours) }}</span>
+          <span><b>{{ locale.number(e.streams, 0) }}</b> {{ locale.countLabel('streams', e.streams) }}</span>
+          <span><b>{{ locale.number(e.gamesCount, 0) }}</b> {{ locale.countLabel('games', e.gamesCount) }}</span>
+        </span>
+        <span class="example-games">
+          @for (game of e.games; track game.twitchId) {
+            <span class="example-game"><app-game-art [src]="game.boxArtUrl" /><span>{{ game.name }}</span></span>
+          }
+        </span>
+        <span class="example-viewers">
+          <span class="example-label">{{ 'ui.topViewers' | t }}</span>
+          @for (viewer of e.viewers; track viewer.viewerId) {
+            <span class="example-viewer">
+              @if (viewer.level) { <app-viewer-level-badge [level]="viewer.level.level" [size]="22" /> }
+              <span class="viewer-name">{{ viewer.viewer?.displayName }}</span>
+              <span class="viewer-xp">{{ locale.number(viewer.experience, 0) }} {{ 'unit.xp' | t }}</span>
+            </span>
+          }
+        </span>
+      </a>
+    } @else if (exampleLoading) {
+      <div class="example example-loading" aria-hidden="true"></div>
+    }
   </section>
 
   <div class="page-layout">
@@ -45,7 +89,13 @@
           </div>
         } @else {
           @let visibleStreamers = filteredStreamers;
+          <div class="result-bar">
           <p class="result-summary" role="status">{{ locale.plural('streamerCount', visibleStreamers.length) }} · {{ (searchQuery.trim() ? 'search.matching' : (liveOnly ? 'ui.liveNow' : 'search.liveFirst')) | t }}</p>
+          <div class="directory-filters sort" role="group" [attr.aria-label]="'game.sort' | t">
+            <button type="button" [class.active]="sort === 'activity'" [attr.aria-pressed]="sort === 'activity'" (click)="sort = 'activity'">{{ 'home.sortActivity' | t }}</button>
+            <button type="button" [class.active]="sort === 'name'" [attr.aria-pressed]="sort === 'name'" (click)="sort = 'name'">{{ 'home.sortName' | t }}</button>
+          </div>
+          </div>
           <div class="streamer-list">
             @for (streamer of visibleStreamers; track streamer.twitchId) {
               <a [routerLink]="(['/profile', streamer.twitchId]) | localPath" class="streamer-row" [class.is-live]="liveStreamerIds.has(streamer.twitchId)" [attr.aria-label]="('profile.link' | t: { name: streamer.displayName }) + (liveStreamerIds.has(streamer.twitchId) ? ' · ' + ('ui.live' | t) : '')">
@@ -54,10 +104,15 @@
                   @if (streamer.avatar) { <img [src]="streamer.avatar" alt="" loading="lazy" (error)="$any($event.target).hidden = true"> }
                 </span>
                 <span class="streamer-copy">
-                  <strong>{{ streamer.displayName }}</strong>
+                  <span class="streamer-name">
+                    <strong>{{ streamer.displayName }}</strong>
+                    @if (streamer.lastStreamLanguage && streamer.lastStreamLanguage !== 'other') { <app-language-flag [code]="streamer.lastStreamLanguage" /> }
+                  </span>
                   @if (liveStreamerIds.has(streamer.twitchId)) {
                     <span class="live-label"><span class="live-dot" aria-hidden="true"></span>{{ 'ui.live' | t }}</span>
                   }
+                  @if (streamer.lastGame) { <span class="last-game" [title]="streamer.lastGame">{{ streamer.lastGame }}</span> }
+                  @if (lastStreamDate(streamer); as date) { <span class="stream-facts">{{ date }}</span> }
                 </span>
                 <svg class="row-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
               </a>
@@ -74,18 +129,6 @@
     </section>
 
     <aside class="sidebar" [attr.aria-label]="'ui.aboutMystreamhistory' | t">
-      <section class="start-panel">
-        <span class="panel-kicker">{{ isLoggedIn ? ('ui.yourChannel' | t) : ('ui.forStreamers' | t) }}</span>
-        <h2>{{ isLoggedIn ? ('welcome' | t: { name: username }) : ('ui.yourChannelABiggerPicture' | t) }}</h2>
-        <p>{{ isLoggedIn ? ('ui.pickUpWhereYouLeftOffYourBroadcastsGamesAndAudienceAreInYourProfile' | t) : ('ui.connectYourTwitchAccountToStartBuildingYourChannelHistory' | t) }}</p>
-        <div class="auth-slot" [attr.aria-busy]="!authReady">
-          <span *ngIf="!authReady" class="auth-placeholder" aria-hidden="true"></span>
-          <app-login-component *ngIf="authReady && !isLoggedIn" placement="home" />
-          <a *ngIf="authReady && isLoggedIn" [routerLink]="(['/profile', twitchId]) | localPath" class="primary-button">{{ 'ui.openMyProfile' | t }} <span aria-hidden="true">→</span></a>
-        </div>
-        <span class="panel-note">{{ 'ui.freeForever' | t }}</span>
-      </section>
-
       <section class="guide-panel">
         <h2>{{ 'ui.insideEachProfile' | t }}</h2>
         <dl>
@@ -112,8 +155,4 @@
     </div>
   </section>
 
-  <footer class="site-footer">
-    <span>MyStreamHistory <span class="footer-divider">/</span> {{ 'ui.builtAroundYourBroadcasts' | t }}</span>
-    <span>{{ 'ui.independentProjectNotAffiliatedWithTwitch' | t }}</span>
-  </footer>
 </main>

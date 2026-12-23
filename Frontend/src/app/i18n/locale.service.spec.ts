@@ -101,4 +101,12 @@ describe('Localization', () => {
       expect(safeReturnUrl(url)).withContext(url).toBeNull();
     }
   });
+
+  it('never rounds a short time down to zero', () => {
+    const locale = TestBed.inject(LocaleService);
+    expect(locale.duration(0)).toBe('0m');
+    expect(locale.duration(0.4)).toBe('<1m');
+    expect(locale.roughDuration(45)).toBe('45m');
+    expect(locale.roughDuration(119)).toBe('1 h');
+  });
 });

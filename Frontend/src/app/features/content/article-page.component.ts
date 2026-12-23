@@ -10,12 +10,13 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ContentService } from './content.service';
 import { ArticleType, PublicArticle } from './content.models';
 import { ContentRendererComponent } from './content-renderer.component';
+import { GamePathPipe } from '../../pages/game/game-path.pipe';
 import { SeoService } from '../../service/seo.service';
 
 @Component({
   selector: 'app-article-page',
   standalone: true,
-  imports: [TranslatePipe, LocalPathPipe, CommonModule, RouterLink, ContentRendererComponent],
+  imports: [TranslatePipe, LocalPathPipe, CommonModule, RouterLink, ContentRendererComponent, GamePathPipe],
   templateUrl: './article-page.component.html',
   styleUrl: './article-page.component.scss'
 })

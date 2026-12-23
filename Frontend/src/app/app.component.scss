@@ -1,4 +1,6 @@
-:host { display: block; }
+:host { display: flex; flex-direction: column; min-height: 100vh; }
+:host-context(html.obs-overlay) { min-height: 0; }
+#main-content { flex: 1 0 auto; min-width: 0; }
 .skip-link {
   position: fixed; top: 8px; left: 16px; z-index: 100;
   padding: 12px 20px; background: #ececee; color: #171719; border-radius: 4px;

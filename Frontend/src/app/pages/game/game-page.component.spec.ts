@@ -6,6 +6,7 @@ import { gameIdFromSegment, gamePath, gameSegment, gameSourceFromState } from '.
 import { AnalyticsService } from '../../service/analytics.service';
 import { GamePathPipe } from './game-path.pipe';
 import { GameService } from '../../service/game.service';
+import { ContentService } from '../../features/content/content.service';
 import { SeoData, SeoService } from '../../service/seo.service';
 import { ResponseStatusService } from '../../core/api/response-status.service';
 import { GamePage, GameStreamer } from '../../models/game.model';
@@ -28,6 +29,7 @@ describe('Game path', () => {
     expect(pipe.transform('22197', 'colin mcrae: DiRT 2')).toBe('/game/22197-colin-mcrae-dirt-2');
     expect(pipe.transform('community-demo-chat', 'Demo')).toBeNull();
     expect(pipe.transform('', 'Empty')).toBeNull();
+    expect(pipe.transform('22197', 'colin mcrae: DiRT 2', 77)).toBe('/profile/77/game/22197-colin-mcrae-dirt-2');
   });
 
   it('reads the link source from navigation state and treats anything else as direct', () => {
@@ -56,12 +58,16 @@ describe('Game page', () => {
 
   let seo: SeoData[];
   let requests: string[];
+  let articleRequests: unknown[][];
+  let articles: () => any;
+
+  beforeEach(() => articles = () => of({ items: [], total: 0, page: 1, pageSize: 20 }));
   let navigations: string[];
   let events: [string, Record<string, unknown>][];
   let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
 
   function create(segment: string, response: () => any, navigationState?: Record<string, unknown>) {
-    seo = []; requests = []; navigations = []; events = [];
+    seo = []; requests = []; navigations = []; events = []; articleRequests = [];
     params = new BehaviorSubject(convertToParamMap({ gameId: segment }));
     TestBed.configureTestingModule({
       imports: [GamePageComponent],
@@ -69,6 +75,7 @@ describe('Game page', () => {
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: params } },
         { provide: GameService, useValue: { getGamePage: (id: string) => { requests.push(id); return response(); } } },
+        { provide: ContentService, useValue: { aboutGame: (...args: unknown[]) => { articleRequests.push(args); return articles(); }, mediaUrl: (id: string) => '/media/' + id } },
         { provide: SeoService, useValue: { update: (data: SeoData) => seo.push(data) } },
         { provide: ResponseStatusService, useValue: { reset: () => {}, fail: () => {} } },
         { provide: AnalyticsService, useValue: { trackEvent: (name: string, data: Record<string, unknown>) => events.push([name, data]) } }
@@ -99,6 +106,36 @@ describe('Game page', () => {
     expect(element.querySelector('.status[data-status="Completed"]')).not.toBeNull();
     expect(seo.at(-1)!.noIndex).toBeFalse();
     expect(seo.at(-1)!.image).toBe('https://box/288x384.jpg');
+  });
+
+  it('shows a game nobody has streamed with its articles instead of empty statistics', () => {
+    articles = () => of({ items: [{ id: '1', type: 'news', slug: 'slug-1', title: 'Article 1', publishedAt: '2026-03-01T00:00:00Z', coverId: null }] });
+    const added = page([]);
+    Object.assign(added.summary, { totalHours: 0, streamsCount: 0, channelsCount: 0, firstStreamedAt: null, lastStreamedAt: null });
+    const element: HTMLElement = create('22197-colin-mcrae-dirt-2', () => of(added)).nativeElement;
+
+    expect(element.querySelector('h1')!.textContent).toContain('colin mcrae: DiRT 2');
+    expect(element.querySelector('.game-meta')!.textContent).toBe('Nobody on MyStreamHistory has streamed this game yet.');
+    expect(element.querySelector('.game-stats, .toolbar, .streamers, .hint')).toBeNull();
+    expect(element.querySelectorAll('.article').length).toBe(1);
+    expect(seo.at(-1)!.noIndex).toBeTrue();
+  });
+
+  it('shows the latest news and reviews about the game', () => {
+    const article = (id: number, type: string) => ({ id: String(id), type, slug: 'slug-' + id, title: 'Article ' + id, publishedAt: '2026-03-01T00:00:00Z', coverId: null });
+    articles = () => of({ items: [article(1, 'news'), article(2, 'review'), article(3, 'news'), article(4, 'news')] });
+    const element: HTMLElement = create('22197-colin-mcrae-dirt-2', () => of(page([streamer(1)]))).nativeElement;
+
+    expect(articleRequests).toEqual([['22197', 'en']]);
+    expect([...element.querySelectorAll('.article')].map(link => link.getAttribute('href'))).toEqual(['/news/slug-1', '/reviews/slug-2', '/news/slug-3']);
+  });
+
+  it('works when the articles are unavailable', () => {
+    articles = () => throwError(() => ({ status: 502 }));
+    const element: HTMLElement = create('22197-colin-mcrae-dirt-2', () => of(page([streamer(1)]))).nativeElement;
+
+    expect(element.querySelector('.articles')).toBeNull();
+    expect(element.querySelectorAll('a.row').length).toBe(1);
   });
 
   it('moves a short or outdated URL to the canonical one without loading twice', async () => {

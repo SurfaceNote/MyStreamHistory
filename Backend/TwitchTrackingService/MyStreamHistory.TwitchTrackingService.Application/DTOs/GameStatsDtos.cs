@@ -22,6 +22,9 @@ public sealed record GameSegmentRow(
     DateTime StartedAt,
     DateTime? EndedAt);
 
+/// <summary>A game the site knows but nobody has streamed: an administrator added it.</summary>
+public sealed record GameCategoryRow(Guid TwitchCategoryId, string TwitchId, string Name, string BoxArtUrl, string? IgdbId);
+
 /// <summary>A streamer's playthrough of a game; <see cref="StreamsCount"/> counts distinct streams in it.</summary>
 public sealed record GamePlaythroughRow(
     Guid TwitchCategoryId,
@@ -48,8 +51,9 @@ public sealed record GameSummary(
     IReadOnlyList<string> Languages,
     int LiveCount,
     int CompletedCount,
-    DateTime FirstStreamedAt,
-    DateTime LastStreamedAt)
+    // Null while nobody has streamed the game.
+    DateTime? FirstStreamedAt,
+    DateTime? LastStreamedAt)
 {
     /// <summary>Twitch categories without an IGDB id are not games (Just Chatting, Music, …).</summary>
     public bool IsGame => !string.IsNullOrEmpty(IgdbId);
@@ -68,5 +72,11 @@ public sealed record GameStreamerStats(
     DateTime LastStreamedAt,
     bool IsLiveWithGame,
     GamePlaythroughSummary? Playthrough);
+
+/// <summary>One streamer's history with one game; streams go newest first.</summary>
+public sealed record StreamerGameStats(GameSummary Summary, GameStreamerStats Streamer, IReadOnlyList<GameStreamStats> Streams);
+
+/// <summary><see cref="Hours"/> is the time spent on the game, not the length of the whole stream.</summary>
+public sealed record GameStreamStats(Guid StreamSessionId, DateTime StartedAt, DateTime? EndedAt, bool IsLiveWithGame, double Hours);
 
 public sealed record GamePlaythroughSummary(PlaythroughStatus Status, string Title, int StreamsCount);
