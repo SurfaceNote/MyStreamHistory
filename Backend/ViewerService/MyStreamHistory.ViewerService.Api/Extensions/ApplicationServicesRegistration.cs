@@ -15,6 +15,8 @@ public static class ApplicationServicesRegistration
         services.AddScoped<IViewerStatsRepository, ViewerStatsRepository>();
         services.AddScoped<IRankingExclusionRepository, RankingExclusionRepository>();
         services.AddScoped<ICommunityService, CommunityService>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddScoped<IOverlayService, OverlayService>();
         services.AddScoped<IProcessedEventSubMessageRepository, ProcessedEventSubMessageRepository>();
 
         // Application Services

@@ -21,6 +21,7 @@ small { display: block; margin-top: 4px; color: #aaa7b6; font-size: 11px; }
 .toolbar .check { display: flex; align-items: center; gap: 8px; }
 .toolbar .check input { width: auto; }
 .secondary { background: transparent; }
+.small { display: block; margin-top: 6px; padding: 5px 10px; font-size: 12px; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tags span { padding: 4px 8px; border-radius: 5px; background: #292135; white-space: nowrap; }
 .stat-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }

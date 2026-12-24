@@ -39,7 +39,8 @@ export const API_ENDPOINTS = {
     SETTINGS: {
         SOCIAL_LINKS: `${environment.api_url}/settings/social-links`,
         PLAYTHROUGHS: `${environment.api_url}/settings/playthroughs`,
-        COLLECTION_STATUS: `${environment.api_url}/settings/collection-status`
+        COLLECTION_STATUS: `${environment.api_url}/settings/collection-status`,
+        OVERLAY: `${environment.api_url}/settings/overlay`
     },
     ACTIVITY_VISIT: `${environment.api_url}/activity/visit`
 };

@@ -25,7 +25,7 @@ export function isPublicPath(url: string): boolean {
   return /^\/(?:$|[?#]|news(?:[/?#]|$)|reviews(?:[/?#]|$)|games(?:[/?#]|$)|privacy(?:[/?#]|$)|profile\/|stream\/|game\/)/.test(unlocalizedPath(url));
 }
 export function isServicePath(url: string): boolean {
-  return /^\/(?:settings|analytics\/community|admin(?:\/publications(?:\/[^/]+(?:\/preview)?)?)?|callback|overlay\/top-viewers\/[^/]+)\/?$/.test(url.split(/[?#]/)[0]);
+  return /^\/(?:settings|analytics\/community|admin(?:\/publications(?:\/[^/]+(?:\/preview)?)?)?|callback|overlay\/(?:top-viewers\/)?[^/]+)\/?$/.test(url.split(/[?#]/)[0]);
 }
 export function safeReturnUrl(value: string | null): string | null {
   if (!value || !value.startsWith('/') || value.startsWith('//') || /[\\\r\n]/.test(value)) return null;

@@ -34,6 +34,40 @@ public sealed class PostgresFactAttribute : FactAttribute
 public class CommunityPostgresTests
 {
     [PostgresFact]
+    public async Task OverlaySettingsAndPeriodTopsWorkOnPostgres()
+    {
+        await using var fixture = await Database.Create();
+        var live = new CommunitySession { Id = Guid.NewGuid(), StartedAt = DateTime.UtcNow.AddHours(-1), IsLive = true, CategoryIds = [Guid.NewGuid(), Guid.NewGuid()] };
+        var bus = new FakeBus();
+        bus.Sessions.Add(live);
+        OverlayService Overlay(ViewerServiceDbContext db) => new(db, new ViewerStatsRepository(db), bus, TimeProvider.System);
+
+        // Several tabs opening the settings for the first time must end up with one link.
+        var tokens = await Task.WhenAll(Enumerable.Range(0, 6).Select(async _ =>
+        {
+            await using var db = fixture.Viewers();
+            return (await Overlay(db).GetSettingsAsync("10", "ru")).Token;
+        }));
+        var token = Assert.Single(tokens.Distinct());
+
+        await using (var db = fixture.Viewers())
+        {
+            foreach (var (id, login, experience) in new[] { ("1", "anna", 2m), ("2", "boris", 3m), ("3", "NightBot", 9m), ("10", "streamer", 9m) })
+            {
+                var viewer = new Viewer { Id = Guid.NewGuid(), TwitchUserId = id, Login = login, DisplayName = login };
+                db.Add(viewer);
+                foreach (var category in live.CategoryIds)
+                    db.Add(new ViewerCategoryWatch { Id = Guid.NewGuid(), ViewerId = viewer.Id, StreamCategoryId = category, Experience = experience });
+            }
+            await db.SaveChangesAsync();
+        }
+
+        await using var check = fixture.Viewers();
+        foreach (var period in new[] { "stream", "month" })
+            Assert.Equal([("boris", 6m), ("anna", 4m)], (await Overlay(check).GetTopAsync(token, period)).Viewers.Select(v => (v.DisplayName, v.Experience)));
+    }
+
+    [PostgresFact]
     public async Task MigrationsAndConcurrentPollsAreIdempotentAndPartialPagesCanBeUpgraded()
     {
         await using var fixture = await Database.Create();

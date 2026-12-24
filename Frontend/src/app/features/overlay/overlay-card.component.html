@@ -1,0 +1,36 @@
+<section class="leaderboard" [class]="settings().style" [class.visible]="visible()" [attr.aria-hidden]="!visible()"
+         [style.zoom]="scale()" [style.width.px]="width" [style.--overlay-accent]="settings().accent">
+  <div class="heading">
+    <span class="eyebrow">{{ t($any('overlay.period.' + period())) }}</span>
+    <h1>{{ t('overlay.top', { count: settings().rows }) }}</h1>
+    <span class="accent"></span>
+  </div>
+  <div class="viewer-list" [style.height.px]="listHeight()">
+    @for (row of rows(); track row.key) {
+      <div class="viewer-row" [class.entering]="row.entering" [class.leaving]="row.leaving"
+           [style.height.px]="geometry().row"
+           [style.transform]="'translateY(' + row.position * geometry().pitch + 'px)'"
+           [style.animation-delay.ms]="row.entering ? row.position * 55 : 0">
+        <span class="rank">{{ row.position + 1 }}</span>
+        @if (settings().showAvatars) {
+          @if (row.viewer.profileImageUrl) {
+            <img [src]="row.viewer.profileImageUrl" alt="" />
+          } @else {
+            <span class="avatar-placeholder"></span>
+          }
+        }
+        <span class="name">{{ row.viewer.displayName || t('ui.viewer') }}</span>
+        <span class="score">
+          <span>{{ experience(row.viewer.experience) }}</span>
+          @if (settings().showGains) {
+            @if (row.gainedExperience !== null) {
+              <small class="gain" [class.negative]="row.gainedExperience < 0" [class.unchanged]="row.gainedExperience === 0">{{ gain(row.gainedExperience) }}</small>
+            } @else if (row.newcomer) {
+              <small class="gain">{{ t('overlay.new') }}</small>
+            }
+          }
+        </span>
+      </div>
+    }
+  </div>
+</section>

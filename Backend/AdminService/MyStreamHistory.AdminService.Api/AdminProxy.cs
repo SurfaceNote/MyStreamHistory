@@ -14,7 +14,7 @@ public static partial class AdminProxy
             return ("gateway", AdminServiceAuthentication.Diagnostics);
         if (method == "GET" && path == "user/all") return ("gateway", AdminServiceAuthentication.CommunityRead);
         if (method == "GET" && (path == "admin/streams" || StreamRecapPath().IsMatch(path))) return ("gateway", AdminServiceAuthentication.StreamsRead);
-        if (method == "GET" && path == "admin/product/overview") return ("gateway", AdminServiceAuthentication.ProductRead);
+        if (method == "GET" && (path == "admin/product/overview" || ChannelOverlayPath().IsMatch(path))) return ("gateway", AdminServiceAuthentication.ProductRead);
         if (path == "admin/bots" && method is "GET" or "POST" || method == "DELETE" && BotPath().IsMatch(path))
             return ("gateway", AdminServiceAuthentication.BotsManage);
         if (path == "admin/games" && method is "GET" or "POST") return ("gateway", AdminServiceAuthentication.GamesManage);
@@ -76,6 +76,8 @@ public static partial class AdminProxy
 
     [GeneratedRegex(@"^admin/streams/[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}/recap$")]
     private static partial Regex StreamRecapPath();
+    [GeneratedRegex(@"^admin/product/channels/[1-9][0-9]{0,9}/overlay(?:/top/(?:stream|month|all))?\z")]
+    private static partial Regex ChannelOverlayPath();
     [GeneratedRegex(@"^admin/bots/[a-z0-9_]{1,25}$")]
     private static partial Regex BotPath();
     [GeneratedRegex(@"^content/media/[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$")]

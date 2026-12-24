@@ -12,6 +12,11 @@ export function routeTemplate(root: ActivatedRouteSnapshot): string {
   return '/' + parts.join('/');
 }
 
+/** The token in an overlay link opens the overlay, so it is not sent with errors and traces. */
+export function redactOverlayToken(value: string): string {
+  return value.replace(/(\/overlay\/)[\w-]{32}(?![\w-])/g, '$1:token');
+}
+
 /** Loaded as a separate chunk after the first navigation. Returns the error reporter. */
 export function startSentry(app?: ApplicationRef): (error: unknown) => void {
   // Without an app the bootstrap itself failed and only the error is reported.
@@ -21,7 +26,8 @@ export function startSentry(app?: ApplicationRef): (error: unknown) => void {
     environment: environment.sentry.environment,
     release: environment.sentry.release || undefined,
     sendDefaultPii: false,
-    integrations: [
+    // Traces and replays record page addresses on their own; from an overlay only errors are sent.
+    integrations: location.pathname.startsWith('/overlay/') ? [] : [
       Sentry.browserTracingIntegration({
         // The router resolved this route before Sentry was loaded, so TraceService cannot name it.
         beforeStartSpan: options => options.op === 'pageload' && pageLoadRoute ? {
@@ -47,9 +53,9 @@ export function startSentry(app?: ApplicationRef): (error: unknown) => void {
           const sanitizedUrl = new URL(request.url);
           sanitizedUrl.search = '';
           sanitizedUrl.hash = '';
-          request.url = sanitizedUrl.toString();
+          request.url = redactOverlayToken(sanitizedUrl.toString());
         } catch {
-          request.url = request.url.split('?')[0];
+          request.url = redactOverlayToken(request.url.split('?')[0]);
         }
       }
 
@@ -61,7 +67,18 @@ export function startSentry(app?: ApplicationRef): (error: unknown) => void {
         }
       }
 
+      for (const exception of event.exception?.values ?? []) {
+        if (exception.value) exception.value = redactOverlayToken(exception.value);
+      }
+
       return event;
+    },
+    beforeBreadcrumb(breadcrumb) {
+      if (breadcrumb.message) breadcrumb.message = redactOverlayToken(breadcrumb.message);
+      for (const [key, value] of Object.entries(breadcrumb.data ?? {})) {
+        if (typeof value === 'string') breadcrumb.data![key] = redactOverlayToken(value);
+      }
+      return breadcrumb;
     }
   });
   app?.injector.get(Sentry.TraceService);

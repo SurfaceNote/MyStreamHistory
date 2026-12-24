@@ -3,6 +3,7 @@ import { Component, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiResponse } from '../../../src/app/core/api/api-response.model';
 import { unwrapData } from '../../../src/app/core/api/api-operators';
+import { OverlayPreviewComponent } from './overlay-preview.component';
 
 export interface ProductWeek { weekStart: string; channelsStreamed: number; engagedChannels: number; }
 export interface ActivationCohort { weekStart: string; registered: number; streamedWithin14Days: number; activated: number; }
@@ -23,6 +24,7 @@ const TRACKING_LABELS: Record<ProductChannel['tracking'], string> = {
 
 @Component({
   selector: 'admin-product-page',
+  imports: [OverlayPreviewComponent],
   styleUrl: './admin-tables.scss',
   template: `<section class="panel-page" [attr.aria-busy]="loading">
     <p class="eyebrow">ПРОДУКТ</p>
@@ -92,7 +94,8 @@ const TRACKING_LABELS: Record<ProductChannel['tracking'], string> = {
               <td>{{ when(channel.lastStreamStartedAt) }} @if (channel.isLive) { <small class="live">В эфире</small> }</td>
               <td><span class="state" [attr.data-state]="channel.tracking">{{ trackingLabel(channel) }}</span></td>
               <td>{{ when(channel.lastVisitAt) }}</td>
-              <td>{{ when(channel.lastOverlayAt) }}</td>
+              <td>{{ when(channel.lastOverlayAt) }}
+                <button type="button" class="secondary small" [attr.aria-label]="'Посмотреть оверлей канала ' + name(channel)" (click)="overlayOf = channel">Посмотреть</button></td>
               <td>{{ when(channel.lastPanelAt) }}</td>
             </tr>
           } @empty { <tr><td colspan="7" class="muted">Нет каналов по этому фильтру.</td></tr> }</tbody>
@@ -100,7 +103,10 @@ const TRACKING_LABELS: Record<ProductChannel['tracking'], string> = {
         <p class="muted"><small>Обновлено {{ when(data.generatedAt) }}. Даты показаны в часовом поясе браузера.</small></p>
       </section>
     }
-  </section>`
+  </section>
+  @if (overlayOf; as channel) {
+    <admin-overlay-preview [channelId]="channel.twitchUserId" [name]="name(channel)" (closed)="overlayOf = null" />
+  }`
 })
 export class ProductPageComponent {
   private readonly http = inject(HttpClient);
@@ -111,6 +117,7 @@ export class ProductPageComponent {
   error = '';
   query = '';
   problemsOnly = false;
+  overlayOf: ProductChannel | null = null;
 
   constructor() { void this.load(); }
 

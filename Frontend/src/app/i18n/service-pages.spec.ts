@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
 import { PLATFORM_ID } from '@angular/core';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -9,6 +10,7 @@ import { SettingsComponent } from '../pages/settings/settings.component';
 import { SettingsService } from '../service/settings.service';
 import { StreamerService } from '../service/streamer.service';
 import { TopViewersOverlayComponent } from '../pages/top-viewers-overlay/top-viewers-overlay.component';
+import { legacyOverlaySettings } from '../features/overlay/overlay.model';
 import { LANGUAGES } from './languages';
 import { LocaleService } from './locale.service';
 
@@ -18,6 +20,7 @@ describe('Localized service pages', () => {
     document.cookie = 'preferred_language=; Path=/; Max-Age=0';
     spyOnProperty(navigator, 'languages', 'get').and.returnValue(['ru-RU', 'de-DE']);
     TestBed.configureTestingModule({ providers: [
+      provideHttpClient(),
       provideRouter([{ path: 'settings', component: SettingsComponent }]),
       { provide: AuthService, useValue: {
         getAccessTokenObservable: () => of('test'), getUsernameObservable: () => of('User'),
@@ -25,7 +28,8 @@ describe('Localized service pages', () => {
       } },
       { provide: SettingsService, useValue: {
         getSocialLinks: () => of({ socialLinks: [] }),
-        getPlaythroughs: () => of({ playthroughs: [], availableGames: [] })
+        getPlaythroughs: () => of({ playthroughs: [], availableGames: [] }),
+        getOverlay: () => of({ token: 'abcdefghijklmnopqrstuvwxyz_-0123', settings: legacyOverlaySettings('en') })
       } }
     ] });
   });
@@ -55,7 +59,7 @@ describe('Localized service pages', () => {
       expect(harness.routeNativeElement?.querySelector('.empty-card strong')?.textContent).toBe(locale.t('pt.emptyTitle'));
       component.onSectionChange('overlay'); harness.detectChanges();
       expect(harness.routeNativeElement?.textContent).toContain(locale.t('settings.overlayTitle'));
-      expect(harness.routeNativeElement?.querySelector<HTMLInputElement>('#overlay-url')?.value).toContain('/overlay/top-viewers/123?language=' + code);
+      expect(harness.routeNativeElement?.textContent).toContain(locale.t('settings.overlayEvery', { minutes: 10 }));
       expect(locale.path('/profile/123')).toBe(code === 'en' ? '/profile/123' : '/' + code + '/profile/123');
       expect(locale.switchPath(code)).toBe('/settings?source=test#profile');
     }

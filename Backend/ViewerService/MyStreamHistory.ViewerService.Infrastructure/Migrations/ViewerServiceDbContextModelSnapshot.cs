@@ -214,6 +214,35 @@ namespace MyStreamHistory.ViewerService.Infrastructure.Migrations
                     b.ToTable("CommunitySettings");
                 });
 
+            modelBuilder.Entity("MyStreamHistory.ViewerService.Domain.Entities.OverlaySettings", b =>
+                {
+                    b.Property<string>("StreamerTwitchUserId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SettingsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("StreamerTwitchUserId");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.ToTable("OverlaySettings");
+                });
+
             modelBuilder.Entity("MyStreamHistory.ViewerService.Domain.Entities.ProcessedEventSubMessage", b =>
                 {
                     b.Property<Guid>("Id")

@@ -37,7 +37,7 @@ app.get('*', (req, res, next) => {
   if (req.path.length > 1 && req.path.endsWith('/')) {
     if (!/^\/(ru|cs|de|es)\/$/.test(req.path)) return res.redirect(301, req.path.slice(0, -1) + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''));
   }
-  if (/^\/(callback|settings|analytics\/community|admin(?:\/publications(?:\/[^/]+(?:\/preview)?)?)?|overlay\/top-viewers\/[^/]+)$/.test(req.path) ||
+  if (/^\/(callback|settings|analytics\/community|admin(?:\/publications(?:\/[^/]+(?:\/preview)?)?)?|overlay\/(?:top-viewers\/)?[^/]+)$/.test(req.path) ||
       /^\/(?:ru\/|cs\/|de\/|es\/)?profile\/[^/]+\/viewer\/[^/]+$/.test(req.path)) {
     res.setHeader('X-Robots-Tag', 'noindex');
     return res.sendFile(join(browserDistFolder, 'index.csr.html'));

@@ -148,6 +148,8 @@ public class CommunityExcludedAccount
 public class GetCommunitySessionsRequest
 {
     public int TwitchUserId { get; set; }
+    /// <summary>When set, only streams that began at or after this moment, plus the live one.</summary>
+    public DateTime? StartedSince { get; set; }
 }
 
 public class GetCommunitySessionsResponse

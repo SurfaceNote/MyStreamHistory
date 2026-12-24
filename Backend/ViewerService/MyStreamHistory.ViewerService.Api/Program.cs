@@ -29,6 +29,7 @@ builder.Services.AddInfrastructure(builder.Configuration)
         configurator.AddConsumer<StreamLiveConfirmationRestoredConsumer>();
         configurator.AddConsumer<ChatMessageConsumer>();
         configurator.AddConsumer<CommunityConsumer>();
+        configurator.AddConsumer<OverlayConsumer>();
         configurator.AddConsumer<StreamCategoryChangedConsumer>();
         configurator.AddConsumer<GetStreamViewersConsumer>();
         configurator.AddConsumer<GetAdminStreamViewerCountsConsumer>();

@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { AnalyticsService } from '../../service/analytics.service';
 import { AppErrorHandler, holdErrors, releaseErrors, reportError } from './error-reporting';
 import { OutsideZonePlatformLocation } from './outside-zone-location';
-import { routeTemplate } from './sentry';
+import { redactOverlayToken, routeTemplate } from './sentry';
 
 describe('error reporting before Sentry is loaded', () => {
   afterEach(() => releaseErrors(null));
@@ -78,5 +78,14 @@ describe('Sentry route name', () => {
     const node = (path?: string, firstChild: unknown = null) => ({ routeConfig: path === undefined ? null : { path }, firstChild });
     expect(routeTemplate(node(undefined, node('ru', node('profile/:twitchId'))) as any)).toBe('/ru/profile/:twitchId');
     expect(routeTemplate(node(undefined, node('')) as any)).toBe('/');
+  });
+});
+
+describe('overlay links in error reports', () => {
+  it('hides the token and leaves other addresses alone', () => {
+    const token = 'abcdefghijklmnopqrstuvwxyz_-0123';
+    expect(redactOverlayToken(`GET https://api.test/overlay/${token}/top/all: 503`)).toBe('GET https://api.test/overlay/:token/top/all: 503');
+    expect(redactOverlayToken(`https://site.test/overlay/${token}`)).toBe('https://site.test/overlay/:token');
+    expect(redactOverlayToken('https://site.test/overlay/top-viewers/123')).toBe('https://site.test/overlay/top-viewers/123');
   });
 });

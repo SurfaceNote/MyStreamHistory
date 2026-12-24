@@ -7,6 +7,8 @@ import { Playthrough, PlaythroughSettings, UpsertPlaythroughRequest } from '../m
 import { ApiResponse } from '../core/api/api-response.model';
 import { CollectionStatus } from '../models/collection-status.model';
 import { unwrapData } from '../core/api/api-operators';
+import { OverlaySettings, OwnerOverlay } from '../features/overlay/overlay.model';
+import { Language } from '../i18n/languages';
 
 @Injectable({
   providedIn: 'root'
@@ -33,6 +35,23 @@ export class SettingsService {
   getCollectionStatus(): Observable<CollectionStatus> {
     return this.http.get<ApiResponse<CollectionStatus>>(API_ENDPOINTS.SETTINGS.COLLECTION_STATUS)
       .pipe(unwrapData<CollectionStatus>());
+  }
+
+  /** `language` is used only when the overlay is created on the first visit. */
+  getOverlay(language: Language): Observable<OwnerOverlay> {
+    return this.http.get<ApiResponse<OwnerOverlay>>(API_ENDPOINTS.SETTINGS.OVERLAY, { params: { language } })
+      .pipe(unwrapData<OwnerOverlay>());
+  }
+
+  saveOverlay(settings: OverlaySettings): Observable<OwnerOverlay> {
+    return this.http.put<ApiResponse<OwnerOverlay>>(API_ENDPOINTS.SETTINGS.OVERLAY, settings)
+      .pipe(unwrapData<OwnerOverlay>());
+  }
+
+  /** The previous overlay link stops working at once. */
+  rotateOverlayToken(): Observable<OwnerOverlay> {
+    return this.http.post<ApiResponse<OwnerOverlay>>(`${API_ENDPOINTS.SETTINGS.OVERLAY}/token`, null)
+      .pipe(unwrapData<OwnerOverlay>());
   }
 
   getPlaythroughs(): Observable<PlaythroughSettings> {

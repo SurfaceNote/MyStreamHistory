@@ -6,7 +6,9 @@ import { API_BASE } from '../../../src/app/core/api/api-base';
 import { ADMIN_IDENTITY } from '../../../src/app/auth/admin-identity';
 import { UI_LANGUAGE } from '../../../src/app/i18n/locale.service';
 import type { ArticleEditorComponent } from '../../../src/app/features/content/article-editor.component';
+import { OverlayService } from '../../../src/app/features/overlay/overlay.service';
 import { AdminAppComponent } from './app.component';
+import { ChannelOverlayService } from './channel-overlay.service';
 import { AdminSession, adminHttp, sessionGuard } from './admin-session';
 const saveBeforeLeaving: CanDeactivateFn<ArticleEditorComponent> = component => component.flush();
 const routes: Routes = [
@@ -15,6 +17,9 @@ const routes: Routes = [
     { path: 'overview', loadComponent: () => import('./overview.component').then(m => m.OverviewComponent) },
     { path: 'streams', loadComponent: () => import('./streams-page.component').then(m => m.StreamsPageComponent) },
     { path: 'product', loadComponent: () => import('./product-page.component').then(m => m.ProductPageComponent) },
+    // The component reads the channel ID where OBS links carry the token.
+    { path: 'live-overlay/:token', loadComponent: () => import('./live-overlay-page.component').then(m => m.LiveOverlayPageComponent),
+      providers: [{ provide: OverlayService, useExisting: ChannelOverlayService }] },
     { path: 'bots', loadComponent: () => import('./bots-page.component').then(m => m.BotsPageComponent) },
     { path: 'games', loadComponent: () => import('./games-page.component').then(m => m.GamesPageComponent) },
     { path: 'admin', loadComponent: () => import('../../../src/app/pages/admin/admin.component').then(m => m.AdminComponent) },

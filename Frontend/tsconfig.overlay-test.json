@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.spec.json",
+  "include": ["src/app/pages/top-viewers-overlay/**/*.spec.ts", "src/app/features/overlay/**/*.spec.ts", "src/app/pages/settings/components/overlay-settings/**/*.spec.ts", "src/**/*.d.ts"]
+}

@@ -1,17 +1,167 @@
-<section class="overlay-settings">
+<div class="overlay-settings">
   <h2>{{ 'settings.overlayTitle' | t }}</h2>
-  <p>{{ 'settings.overlayDescription' | t }}</p>
+  <p class="intro">{{ 'settings.overlayDescription' | t }}</p>
 
-  @if (overlayUrl; as url) {
-    <label for="overlay-url">{{ 'settings.browserSourceUrl' | t }}</label>
-    <div class="link-row">
-      <input id="overlay-url" type="text" [value]="url" readonly (click)="$any($event.target).select()" />
-      <button type="button" (click)="copyLink()">{{ 'settings.copyLink' | t }}</button>
+  @if (draft(); as settings) {
+    <div class="layout">
+      <div class="controls">
+        <fieldset class="panel">
+          <legend>{{ 'settings.overlayContent' | t }}</legend>
+          @for (period of periods; track period) {
+            <div class="top" [class.off]="!settings[period].enabled">
+              <label class="switch-row">
+                <span class="dot" [class]="period"></span>
+                <span class="top-name">
+                  <strong>{{ key('settings.overlayTop', period) | t }}</strong>
+                  <small>{{ key('settings.overlayTopHint', period) | t }}</small>
+                </span>
+                <input type="checkbox" role="switch" class="switch" [id]="'overlay-' + period" [checked]="settings[period].enabled"
+                       (change)="toggleTop(period, $any($event.target).checked)" />
+              </label>
+              @if (settings[period].enabled) {
+                <div class="slider">
+                  <label [for]="'overlay-interval-' + period">{{ 'settings.overlayFrequency' | t }}</label>
+                  <output [attr.for]="'overlay-interval-' + period">{{ 'settings.overlayEvery' | t: { minutes: settings[period].intervalMinutes } }}</output>
+                  <input type="range" min="1" max="60" step="1" [id]="'overlay-interval-' + period" [value]="settings[period].intervalMinutes"
+                         [attr.aria-valuetext]="'settings.overlayEvery' | t: { minutes: settings[period].intervalMinutes }"
+                         (input)="setInterval(period, $any($event.target).value)" />
+                </div>
+              }
+            </div>
+          }
+          <div class="slider duration">
+            <label for="overlay-duration">{{ 'settings.overlayDuration' | t }}</label>
+            <output for="overlay-duration">{{ 'settings.overlaySeconds' | t: { seconds: settings.durationSeconds } }}</output>
+            <input id="overlay-duration" type="range" min="10" max="30" step="1" [value]="settings.durationSeconds"
+                   [attr.aria-valuetext]="'settings.overlaySeconds' | t: { seconds: settings.durationSeconds }"
+                   (input)="update({ durationSeconds: +$any($event.target).value })" />
+          </div>
+        </fieldset>
+
+        <fieldset class="panel">
+          <legend>{{ 'settings.overlayLook' | t }}</legend>
+          <div class="field" role="radiogroup" aria-labelledby="overlay-style-label">
+            <span id="overlay-style-label">{{ 'settings.overlayStyle' | t }}</span>
+            <div class="segments">
+              @for (style of styles; track style) {
+                <label><input type="radio" name="overlay-style" [checked]="settings.style === style" (change)="update({ style })" /><span>{{ key('settings.overlayStyle', style) | t }}</span></label>
+              }
+            </div>
+          </div>
+          <div class="field" role="radiogroup" aria-labelledby="overlay-accent-label">
+            <span id="overlay-accent-label">{{ 'settings.overlayAccent' | t }}</span>
+            <div class="swatches">
+              @for (accent of accents; track accent) {
+                <label class="swatch" [style.background]="accent"><input type="radio" name="overlay-accent" [attr.aria-label]="accent" [checked]="settings.accent === accent" (change)="update({ accent })" /></label>
+              }
+              <input type="color" [value]="settings.accent" [attr.aria-label]="'settings.overlayCustomColor' | t" [title]="'settings.overlayCustomColor' | t"
+                     [class.selected]="!accents.includes(settings.accent)" (input)="update({ accent: $any($event.target).value })" />
+            </div>
+          </div>
+          <div class="field" role="radiogroup" aria-labelledby="overlay-size-label">
+            <span id="overlay-size-label">{{ 'settings.overlayCardSize' | t }}</span>
+            <div class="segments">
+              @for (size of sizes; track size) {
+                <label><input type="radio" name="overlay-size" [checked]="settings.size === size" (change)="update({ size })" /><span>{{ key('settings.overlayCardSize', size) | t }}</span></label>
+              }
+            </div>
+          </div>
+          <div class="field" role="radiogroup" aria-labelledby="overlay-rows-label">
+            <span id="overlay-rows-label">{{ 'settings.overlayRows' | t }}</span>
+            <div class="segments">
+              @for (rows of rowCounts; track rows) {
+                <label><input type="radio" name="overlay-rows" [checked]="settings.rows === rows" (change)="update({ rows })" /><span>{{ rows }}</span></label>
+              }
+            </div>
+          </div>
+          <label class="field">
+            <span>{{ 'settings.overlayAvatars' | t }}</span>
+            <input type="checkbox" role="switch" class="switch" [checked]="settings.showAvatars" (change)="update({ showAvatars: $any($event.target).checked })" />
+          </label>
+          <label class="field">
+            <span>{{ 'settings.overlayGains' | t }}</span>
+            <input type="checkbox" role="switch" class="switch" [checked]="settings.showGains" (change)="update({ showGains: $any($event.target).checked })" />
+          </label>
+          <label class="field">
+            <span>{{ 'settings.overlayLanguage' | t }}</span>
+            <select (change)="update({ language: $any($event.target).value })">
+              @for (language of locale.languages; track language.code) {
+                <option [value]="language.code" [selected]="language.code === settings.language">{{ language.name }}</option>
+              }
+            </select>
+          </label>
+        </fieldset>
+
+        <section class="panel" aria-labelledby="overlay-link-title">
+          <h3 id="overlay-link-title">{{ 'settings.overlayConnect' | t }}</h3>
+          <p>{{ 'settings.overlayConnectHint' | t }}</p>
+          <label for="overlay-url">{{ 'settings.browserSourceUrl' | t }}</label>
+          <div class="link-row">
+            <input id="overlay-url" type="text" readonly [value]="revealed() ? url() : maskedUrl()" (click)="revealed() && $any($event.target).select()" />
+            <button type="button" class="secondary" [attr.aria-pressed]="revealed()" (click)="revealed.set(!revealed())">{{ (revealed() ? 'settings.overlayHideLink' : 'settings.overlayShowLink') | t }}</button>
+            <button type="button" class="primary" (click)="copyLink()">{{ 'settings.copyLink' | t }}</button>
+          </div>
+          <p class="status" role="status" [class.failed]="linkFailed()">{{ locale.message(linkStatus()) }}</p>
+          <p>{{ 'settings.overlaySize' | t: sourceSize() }}</p>
+          <p>{{ 'settings.overlayLegacyLink' | t }}</p>
+          @if (confirmingRotation()) {
+            <div class="confirm">
+              <p>{{ 'settings.overlayRotateConfirm' | t }}</p>
+              <button type="button" class="danger" [disabled]="rotating()" (click)="rotateToken()">{{ 'settings.overlayRotate' | t }}</button>
+              <button type="button" class="secondary" [disabled]="rotating()" (click)="confirmingRotation.set(false)">{{ 'common.cancel' | t }}</button>
+            </div>
+          } @else {
+            <button type="button" class="secondary" (click)="confirmingRotation.set(true)">{{ 'settings.overlayRotate' | t }}</button>
+          }
+        </section>
+      </div>
+
+      <div class="preview">
+        <div class="preview-bar">
+          <div class="segments" role="radiogroup" [attr.aria-label]="'settings.overlayPreview' | t">
+            @for (period of periods; track period) {
+              <label><input type="radio" name="overlay-preview" [checked]="previewPeriod() === period" (change)="previewPeriod.set(period)" /><span>{{ key('settings.overlayTop', period) | t }}</span></label>
+            }
+          </div>
+          <button type="button" class="secondary" [disabled]="playing()" (click)="play()">{{ 'settings.overlayPlay' | t }}</button>
+        </div>
+        <app-overlay-scene class="scene" [settings]="settings" [period]="previewPeriod()" [show]="show" />
+        <p class="note">{{ 'settings.overlaySample' | t }}</p>
+
+        <section class="panel" aria-labelledby="overlay-hour-title">
+          <h3 id="overlay-hour-title">{{ 'settings.overlayHour' | t }}</h3>
+          @if (plan().length) {
+            <div class="timeline" aria-hidden="true">
+              @for (show of plan(); track $index) { <span [class]="show.period" [style.left.%]="show.left"></span> }
+            </div>
+            <div class="scale" aria-hidden="true"><span>0</span><span>30</span><span>60</span></div>
+            <ul class="legend">
+              @for (period of periods; track period) {
+                @if (settings[period].enabled) {
+                  <li><span class="dot" [class]="period"></span>{{ key('settings.overlayTop', period) | t }}: {{ 'settings.overlayPerHour' | t: { count: showsPerHour(period) } }}</li>
+                }
+              }
+            </ul>
+            <p>{{ 'settings.overlayOnScreen' | t: { minutes: minutesOnScreen() } }}</p>
+            @if (!fits()) { <p class="warning" role="status">{{ 'settings.overlayTooOften' | t }}</p> }
+          } @else {
+            <p class="warning" role="status">{{ 'settings.overlayNothing' | t }}</p>
+          }
+        </section>
+      </div>
     </div>
-    @if (copyStatus) { <p class="copy-status" role="status">{{ copyStatus }}</p> }
-    <a [href]="url" target="_blank" rel="noopener noreferrer">{{ 'settings.openPreview' | t }}</a>
-    <p class="hint">{{ 'settings.overlaySize' | t }}</p>
+
+    <div class="save-bar" [class.idle]="!dirty() && !saveStatus()">
+      <p role="status" [class.failed]="saveFailed() && saveStatus()">{{ saveStatus() ? locale.message(saveStatus()) : dirty() ? ('settings.overlayUnsaved' | t) : '' }}</p>
+      @if (dirty()) {
+        <button type="button" class="secondary" [disabled]="saving()" (click)="reset()">{{ 'settings.overlayDiscard' | t }}</button>
+        <button type="button" class="primary" [disabled]="saving()" (click)="save()">{{ (saving() ? 'common.saving' : 'common.save') | t }}</button>
+      }
+    </div>
+  } @else if (loadFailed()) {
+    <p class="failed" role="alert">{{ 'settings.overlayLoadFailed' | t }}</p>
+    <button type="button" class="secondary" (click)="load()">{{ 'ui.tryAgain' | t }}</button>
   } @else {
-    <p class="error">{{ 'settings.noTwitchId' | t }}</p>
+    <p role="status">{{ 'common.loading' | t }}</p>
   }
-</section>
+</div>

@@ -22,6 +22,7 @@ public class ViewerServiceDbContext : DbContext
     public DbSet<CommunitySessionSummary> CommunitySessionSummaries => Set<CommunitySessionSummary>();
     public DbSet<CommunitySessionVisit> CommunitySessionVisits => Set<CommunitySessionVisit>();
     public DbSet<RankingExcludedAccount> RankingExcludedAccounts => Set<RankingExcludedAccount>();
+    public DbSet<OverlaySettings> OverlaySettings => Set<OverlaySettings>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -31,6 +32,14 @@ public class ViewerServiceDbContext : DbContext
             entity.HasKey(x => x.Login);
             entity.Property(x => x.Login).HasMaxLength(25);
             entity.Property(x => x.AddedBy).HasMaxLength(100).IsRequired();
+        });
+        modelBuilder.Entity<OverlaySettings>(entity =>
+        {
+            entity.HasKey(x => x.StreamerTwitchUserId);
+            entity.Property(x => x.StreamerTwitchUserId).HasMaxLength(50);
+            entity.HasIndex(x => x.Token).IsUnique();
+            entity.Property(x => x.Token).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.SettingsJson).HasColumnType("jsonb");
         });
         modelBuilder.Entity<CommunitySettings>().HasKey(x => x.StreamerTwitchUserId);
         modelBuilder.Entity<CommunitySettings>().Property(x => x.ReportJson).HasColumnType("jsonb");
