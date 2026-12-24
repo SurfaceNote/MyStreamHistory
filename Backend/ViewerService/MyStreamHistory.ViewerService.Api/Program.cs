@@ -61,6 +61,7 @@ if (builder.Configuration.GetValue<bool>("Features:CommunityAnalytics:Enabled"))
 var app = builder.Build();
 app.Logger.LogInformation("Twitch data collection enabled: {Enabled}", twitchDataCollection.Enabled);
 
+app.UseServiceMetrics("viewer");
 app.UseGlobalExceptionHandler();
 app.UseAppExceptionHandler();
 

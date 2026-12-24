@@ -113,6 +113,32 @@ public class AdminSecurityTests
     }
 
     [Fact]
+    public async Task MonitoringReturnsServiceMetricsAndHistory()
+    {
+        var prometheus = new FakePrometheus();
+        await using var app = await CreateApp(prometheus, "http://prometheus.invalid:9090");
+        using var client = app.GetTestClient(); client.BaseAddress = new("https://localhost");
+        var csrf = await Csrf(client);
+        client.DefaultRequestHeaders.Add("Cookie", csrf.Cookie); client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", csrf.Token);
+        var login = await client.PostAsJsonAsync("/api/auth/login", new { username = "operator", password = Password });
+        client.DefaultRequestHeaders.Remove("Cookie");
+        client.DefaultRequestHeaders.Add("Cookie", csrf.Cookie + "; " + login.Headers.GetValues("Set-Cookie").Single(x => x.StartsWith("__Host-msh_admin=")).Split(';')[0]);
+
+        var json = await client.GetFromJsonAsync<JsonElement>("/api/monitoring?range=7d");
+        Assert.Equal("ready", json.GetProperty("state").GetString());
+        foreach (var key in new[] { "serviceMemory", "serviceCpu", "serviceRps", "serviceP95", "serviceErrors", "serviceErrorShare", "errorRoutes" })
+            Assert.Equal(1.5, json.GetProperty("metrics").GetProperty(key)[0].GetProperty("value").GetDouble());
+        var memory = json.GetProperty("serviceSeries").GetProperty("memory")[0];
+        Assert.Equal("gateway", memory.GetProperty("labels").GetProperty("service").GetString());
+        Assert.Equal(JsonValueKind.Null, memory.GetProperty("points")[1].GetProperty("value").ValueKind);
+        Assert.Equal(2, json.GetProperty("series").GetArrayLength());
+        Assert.Contains(prometheus.Queries, query => query.Contains("rate(msh_process_cpu_seconds_total[5040s])"));
+
+        prometheus.Status = HttpStatusCode.BadGateway;
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync("/api/monitoring")).StatusCode);
+    }
+
+    [Fact]
     public async Task CookieFromPreviousCredentialConfigurationIsRejected()
     {
         await using var app = await CreateApp();
@@ -219,17 +245,30 @@ public class AdminSecurityTests
         Assert.Contains("ConnectionStrings:Admin", error.Message);
     }
 
-    private static async Task<WebApplication> CreateApp(IHttpClientFactory? clients = null)
+    private static async Task<WebApplication> CreateApp(IHttpClientFactory? clients = null, string? prometheusUrl = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         builder.WebHost.UseTestServer(); builder.Logging.ClearProviders();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> {
             ["AdminAuth:Username"] = "operator", ["AdminAuth:PasswordHash"] = Hash,
             ["AdminServiceAuth:Key"] = Key, ["Services:Gateway"] = "http://localhost:5010", ["Services:Content"] = "http://localhost:5011",
-            ["ReverseProxy:KnownNetworks:0"] = "10.42.0.0/24"
+            ["ReverseProxy:KnownNetworks:0"] = "10.42.0.0/24", ["Monitoring:PrometheusUrl"] = prometheusUrl
         });
         if (clients != null) builder.Services.AddSingleton(clients);
         var app = AdminApplication.Build(builder); await app.StartAsync(); return app;
+    }
+
+    private sealed class FakePrometheus : HttpMessageHandler, IHttpClientFactory
+    {
+        public readonly System.Collections.Concurrent.ConcurrentBag<string> Queries = []; public HttpStatusCode Status = HttpStatusCode.OK;
+        public HttpClient CreateClient(string name) => new(this, disposeHandler: false) { BaseAddress = new("http://prometheus.invalid:9090/") };
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Queries.Add(Uri.UnescapeDataString(request.RequestUri!.Query));
+            var values = request.RequestUri.AbsolutePath.EndsWith("query_range") ? "\"values\":[[1000,\"1.5\"],[1030,\"NaN\"]]" : "\"value\":[1000,\"1.5\"]";
+            return Task.FromResult(new HttpResponseMessage(Status) {
+                Content = new StringContent("{\"status\":\"success\",\"data\":{\"result\":[{\"metric\":{\"service\":\"gateway\"}," + values + "}]}}") });
+        }
     }
 
     private sealed class FakeUpstream : HttpMessageHandler, IHttpClientFactory

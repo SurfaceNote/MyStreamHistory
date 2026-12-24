@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MyStreamHistory.Shared.Api.Extensions;
 
@@ -30,7 +31,9 @@ public static class ServiceMetricsExtensions
             {
                 // Endpoint templates have bounded cardinality; raw IDs and query strings never become labels.
                 var route = (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "unmatched";
-                var row = rows.GetOrAdd((route, context.Response.StatusCode / 100 + "xx"), _ => new());
+                // A client that hung up is not a server error, even though its cancelled request surfaces as a 500.
+                var status = context.RequestAborted.IsCancellationRequested ? "aborted" : context.Response.StatusCode / 100 + "xx";
+                var row = rows.GetOrAdd((route, status), _ => new());
                 var elapsed = Stopwatch.GetElapsedTime(start).TotalSeconds;
                 lock (row.Gate)
                 {
@@ -60,10 +63,28 @@ public static class ServiceMetricsExtensions
                     text.AppendLine($"msh_http_request_duration_seconds_sum{{{labels}}} {row.Sum.ToString(CultureInfo.InvariantCulture)}");
                 }
             }
+            // Every known route is reported from zero: Prometheus cannot see the first error of a series that starts at one.
+            var routes = context.RequestServices.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+                .Select(endpoint => endpoint.RoutePattern.RawText)
+                .Where(route => route != null && !IsInternal(route))
+                .Concat(rows.Keys.Select(key => key.Route)).Append("unmatched").Distinct();
+            text.AppendLine("# TYPE msh_http_server_errors_total counter");
+            foreach (var route in routes)
+            {
+                var errors = 0L;
+                if (rows.TryGetValue((route!, "5xx"), out var failed)) lock (failed.Gate) errors = failed.Count;
+                text.AppendLine($"msh_http_server_errors_total{{{serviceLabel},route={JsonSerializer.Serialize(route)}}} {errors}");
+            }
             using var process = Process.GetCurrentProcess();
             text.AppendLine($"# TYPE msh_process_resident_memory_bytes gauge\nmsh_process_resident_memory_bytes{{{serviceLabel}}} {process.WorkingSet64}");
             text.AppendLine($"# TYPE msh_process_cpu_seconds_total counter\nmsh_process_cpu_seconds_total{{{serviceLabel}}} {process.TotalProcessorTime.TotalSeconds.ToString(CultureInfo.InvariantCulture)}");
             return Results.Text(text.ToString(), "text/plain; version=0.0.4");
         }).AllowAnonymous();
+    }
+
+    private static bool IsInternal(string route)
+    {
+        var path = new PathString("/" + route.TrimStart('/'));
+        return path.StartsWithSegments("/health") || path.StartsWithSegments("/internal");
     }
 }

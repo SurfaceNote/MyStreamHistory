@@ -43,6 +43,7 @@ builder.Services
     
 var app = builder.Build();
 
+app.UseServiceMetrics("auth");
 app.UseGlobalExceptionHandler();
 app.UseAppExceptionHandler();
 

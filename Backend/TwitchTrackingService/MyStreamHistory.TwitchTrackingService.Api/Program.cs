@@ -76,6 +76,7 @@ if (twitchDataCollection.Enabled)
 var app = builder.Build();
 app.Logger.LogInformation("Twitch data collection enabled: {Enabled}", twitchDataCollection.Enabled);
 
+app.UseServiceMetrics("tracking");
 app.UseGlobalExceptionHandler();
 app.UseAppExceptionHandler();
 
