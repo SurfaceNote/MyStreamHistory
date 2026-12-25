@@ -63,7 +63,7 @@
     @for (streamer of liveStreamers; track streamer.twitchUserId) {
       <section class="live-card" [attr.aria-label]="'ui.live' | t">
         <span class="live-badge">{{ 'ui.live' | t }}</span>
-        <a class="live-who" [routerLink]="['/profile', streamer.twitchUserId] | localPath">
+        <a class="live-who" [routerLink]="g.summary.twitchId | gamePath: g.summary.name : streamer.twitchUserId" [state]="{ gameSource: 'game_page' }">
           @if (streamer.streamerAvatarUrl) {
             <img class="avatar" [src]="streamer.streamerAvatarUrl" alt="" loading="lazy">
           } @else {
@@ -111,7 +111,7 @@
         @if (hasPlaythroughs) { <span role="columnheader">{{ 'game.colPlaythrough' | t }}</span> }
       </div>
       @for (streamer of visibleStreamers; track streamer.twitchUserId) {
-        <a class="row" role="row" [routerLink]="['/profile', streamer.twitchUserId] | localPath">
+        <a class="row" role="row" [routerLink]="g.summary.twitchId | gamePath: g.summary.name : streamer.twitchUserId" [state]="{ gameSource: 'game_page' }">
           <span class="who" role="cell">
             @if (streamer.streamerAvatarUrl) {
               <img class="avatar" [src]="streamer.streamerAvatarUrl" alt="" loading="lazy">

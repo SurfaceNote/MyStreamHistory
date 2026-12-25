@@ -68,6 +68,7 @@ public class ViewerCategoryWatchRepository : IViewerCategoryWatchRepository
     }
 
     public async Task<List<UniqueViewerCountDto>> GetUniqueViewerCountsAsync(
+        string streamerTwitchUserId,
         IReadOnlyCollection<UniqueViewerCountQueryDto> playthroughs,
         CancellationToken cancellationToken = default)
     {
@@ -98,6 +99,7 @@ public class ViewerCategoryWatchRepository : IViewerCategoryWatchRepository
         var connection = _context.Database.GetDbConnection();
         await using var command = connection.CreateCommand();
 
+        command.Parameters.Add(new NpgsqlParameter("streamer", NpgsqlDbType.Text) { Value = streamerTwitchUserId });
         for (var i = 0; i < queries.Count; i++)
         {
             if (i > 0)
@@ -107,9 +109,14 @@ public class ViewerCategoryWatchRepository : IViewerCategoryWatchRepository
 
             sql.AppendLine($$"""
                 SELECT CAST(@playthrough{{i}} AS uuid) AS "PlaythroughId",
-                       COUNT(DISTINCT "ViewerId")::integer AS "UniqueViewerCount"
-                FROM "ViewerCategoryWatches"
-                WHERE "StreamCategoryId" = ANY(@categoryIds{{i}})
+                       COUNT(DISTINCT watch."ViewerId")::integer AS "UniqueViewerCount"
+                FROM "ViewerCategoryWatches" watch
+                JOIN "Viewers" viewer ON viewer."Id" = watch."ViewerId"
+                WHERE watch."StreamCategoryId" = ANY(@categoryIds{{i}})
+                  AND viewer."TwitchUserId" <> @streamer
+                  AND NOT EXISTS (
+                      SELECT 1 FROM "RankingExcludedAccounts" excluded
+                      WHERE excluded."Login" = lower(viewer."Login"))
                 """);
 
             command.Parameters.Add(new NpgsqlParameter($"playthrough{i}", NpgsqlDbType.Uuid)

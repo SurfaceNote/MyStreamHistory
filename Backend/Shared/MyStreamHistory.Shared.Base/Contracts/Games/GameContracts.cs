@@ -1,3 +1,5 @@
+using MyStreamHistory.Shared.Base.Contracts.Viewers;
+
 namespace MyStreamHistory.Shared.Base.Contracts.Games;
 
 /// <summary>Game page: statistics of one Twitch category across every streamer on the site.</summary>
@@ -143,6 +145,11 @@ public class GetStreamerGameResponse
 {
     /// <summary>Null when the streamer has not streamed the category.</summary>
     public StreamerGameDto? Game { get; set; }
+
+    /// <summary>
+    /// Stream segments of <see cref="StreamerGameDto.Playthroughs"/> and, under an empty id, of <see cref="StreamerGameDto.History"/>; Gateway asks ViewerService about them.
+    /// </summary>
+    public List<PlaythroughAudienceQuery> PlaythroughSegments { get; set; } = [];
 }
 
 public class StreamerGameDto
@@ -153,6 +160,55 @@ public class StreamerGameDto
 
     /// <summary>Newest first.</summary>
     public List<StreamerGameStreamDto> Streams { get; set; } = [];
+
+    /// <summary>Playthroughs with at least one stream, in the order they were started.</summary>
+    public List<StreamerGamePlaythroughDto> Playthroughs { get; set; } = [];
+
+    /// <summary>What was streamed outside playthroughs: everything when there are none; null when nothing is left.</summary>
+    public StreamerGameHistoryDto? History { get; set; }
+}
+
+/// <summary>How a streamer went through a game stream by stream and who was in chat.</summary>
+public class StreamerGameHistoryDto
+{
+    /// <summary>Minutes spent on the game in these streams.</summary>
+    public int Minutes { get; set; }
+
+    /// <summary>Oldest first. The last stream of a completed playthrough is its finale.</summary>
+    public List<PlaythroughStreamDto> Streams { get; set; } = [];
+
+    /// <summary>Null when the audience could not be loaded.</summary>
+    public PlaythroughAudienceDto? Audience { get; set; }
+}
+
+/// <summary>The history of one playthrough.</summary>
+public class StreamerGamePlaythroughDto : StreamerGameHistoryDto
+{
+    public Guid Id { get; set; }
+
+    /// <summary>1-based number among the streamer's playthroughs of the game, the same as on the profile shelf.</summary>
+    public int RunNumber { get; set; }
+
+    /// <summary>Playing, Planned, Dropped or Completed.</summary>
+    public string Status { get; set; } = "";
+}
+
+public class PlaythroughStreamDto
+{
+    public Guid Id { get; set; }
+    public DateTime StartedAt { get; set; }
+
+    /// <summary>The game is being streamed right now.</summary>
+    public bool IsLive { get; set; }
+
+    /// <summary>Minutes spent on the game in this stream.</summary>
+    public int Minutes { get; set; }
+
+    /// <summary>Minutes spent on the game from the first stream of the history to the end of this stream.</summary>
+    public int TotalMinutes { get; set; }
+
+    /// <summary>Full days without the game since the previous stream of the history.</summary>
+    public int DaysSincePrevious { get; set; }
 }
 
 public class StreamerGameStreamDto

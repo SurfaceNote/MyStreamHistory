@@ -36,28 +36,99 @@
       <div><dt>{{ 'game.streams' | t }}</dt><dd>{{ locale.number(streamer.streamsCount, 0) }}</dd></div>
       <div><dt>{{ 'ui.firstStream' | t }}</dt><dd>{{ locale.startDate(streamer.firstStreamedAt) }}</dd></div>
       <div><dt>{{ 'ui.lastStream' | t }}</dt><dd>{{ streamer.isLiveWithGame ? ('ui.liveNow' | t) : locale.startDate(streamer.lastStreamedAt) }}</dd></div>
-      @if (streamer.playthrough; as playthrough) {
-        <div><dt>{{ 'game.colPlaythrough' | t }}</dt><dd>{{ statusLabels[playthrough.status] | t }}</dd></div>
+      @if (!playthroughs.length && streamer.playthrough; as planned) {
+        <div><dt>{{ 'game.colPlaythrough' | t }}</dt><dd>{{ statusLabels[planned.status] | t }}</dd></div>
       }
     </dl>
 
-    <h2>{{ 'streamerGame.streams' | t }} <span>{{ data.streams.length }}</span></h2>
-    <ul>
-      @for (stream of visibleStreams; track stream.id) {
-        <li>
-          <a [routerLink]="['/stream', stream.id] | localPath">
-            <strong>{{ locale.startDate(stream.startedAt) }}</strong>
-            <span class="time">{{ locale.startTime(stream.startedAt) }}</span>
-            @if (stream.isLive) { <span class="live">{{ 'ui.live' | t }}</span> }
-            <span class="minutes">{{ locale.duration(stream.minutes) }} {{ 'streamerGame.onGame' | t }}</span>
-            <span class="arrow" aria-hidden="true">→</span>
-          </a>
-        </li>
-      }
-    </ul>
-    @if (visibleCount < data.streams.length) {
-      <button type="button" (click)="showMore()">{{ 'ui.showOlderStreams' | t }}</button>
+    @if (history; as run) {
+      <section class="history" aria-labelledby="history-title">
+        @if (tabs.length) {
+          <nav class="runs" [attr.aria-label]="'playthrough.choose' | t">
+            @for (item of tabs; track item?.id) {
+              <a [href]="playthroughUrl(item)" (click)="choosePlaythrough(item, $event)"
+                 [class.active]="item === playthrough" [attr.aria-current]="item === playthrough ? 'true' : null">
+                @if (item) {
+                  <strong>{{ 'shelf.runNumber' | t: { number: item.runNumber } }}</strong>
+                  <span>{{ statusLabels[item.status] | t }}</span>
+                } @else {
+                  <strong>{{ 'playthrough.outside' | t }}</strong>
+                  <span>{{ streamsLabel(data.history!) }}</span>
+                }
+              </a>
+            }
+          </nav>
+        }
+        <div class="history-head">
+          <div>
+            <h2 id="history-title">{{ (playthrough ? 'playthrough.history' : playthroughs.length ? 'playthrough.otherStreams' : 'streamerGame.history') | t }}</h2>
+            <p>@if (playthrough) { <span class="game-status" [attr.data-status]="playthrough.status">{{ statusLabels[playthrough.status] | t }}</span> } {{ historyTotals(run) }}</p>
+          </div>
+          <button type="button" class="share" (click)="share()">
+            <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
+            {{ (shareState === 'copied' ? 'recap.copied' : shareState === 'failed' ? 'recap.copyFailed' : 'playthrough.share') | t }}
+          </button>
+          <span class="sr-only" role="status">{{ shareState ? ((shareState === 'copied' ? 'recap.copied' : 'recap.copyFailed') | t) : '' }}</span>
+        </div>
+
+        <ol class="timeline">
+          @for (stream of timeline; track stream.id) {
+            @if (isBreak(stream.daysSincePrevious)) {
+              <li class="break">{{ locale.plural('breakDays', stream.daysSincePrevious) }}</li>
+            }
+            <li class="step" [class.finale]="stream.finale">
+              <span class="number" aria-hidden="true">{{ stream.number }}</span>
+              <a [routerLink]="['/stream', stream.id] | localPath">
+                <span class="when">
+                  <strong>{{ locale.startDate(stream.startedAt) }}</strong>
+                  @if (stream.isLive) { <span class="live">{{ 'ui.live' | t }}</span> }
+                  @if (stream.finale) { <span class="finale-mark"><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> {{ 'playthrough.finale' | t }}</span> }
+                </span>
+                <span class="spent">{{ locale.duration(stream.minutes) }}</span>
+                <span class="bar" aria-hidden="true"><i [style.width.%]="stream.share"></i></span>
+                <span class="total">{{ 'playthrough.total' | t: { value: locale.duration(stream.totalMinutes) } }}</span>
+              </a>
+            </li>
+          }
+        </ol>
+        @if (timelineCount < run.streams.length) {
+          <button type="button" class="more-streams" (click)="showMoreTimeline()">{{ 'games.showMore' | t }}</button>
+        }
+      </section>
+
+      <section class="people" aria-labelledby="people-title">
+        <h2 id="people-title">{{ 'playthrough.audience' | t }} @if (run.audience?.viewersCount; as count) { <span>{{ locale.number(count, 0) }}</span> }</h2>
+        @if (!run.audience) {
+          <p class="note">{{ 'playthrough.audienceFailed' | t }}</p>
+        } @else if (!run.audience.recordedStreamsCount) {
+          <p class="note">{{ 'playthrough.audienceNotRecorded' | t }}</p>
+        } @else if (!run.audience.viewersCount) {
+          <p class="note">{{ 'playthrough.audienceEmpty' | t }}</p>
+        } @else {
+          <ol class="top">
+            @for (viewer of run.audience.viewers; track viewer.twitchUserId; let index = $index) {
+              <li>
+                <a [routerLink]="['/profile', streamerId, 'viewer', viewer.twitchUserId] | localPath">
+                  <span class="rank" aria-hidden="true">{{ index + 1 }}</span>
+                  <img [src]="viewer.profileImageUrl || defaultAvatar" alt="" loading="lazy">
+                  <span class="name">@if (viewer.level) {<app-viewer-level-badge [level]="viewer.level.level" [size]="20" />}<span>{{ viewer.displayName }}</span></span>
+                  <span class="attendance"><strong>{{ 'playthrough.inChat' | t: { value: locale.duration(viewer.minutes) } }}</strong><small>{{ locale.plural('onStreamsCount', viewer.streamsCount) }}</small></span>
+                </a>
+              </li>
+            }
+          </ol>
+          @if (hasMoreViewers) {
+            <button type="button" class="more-viewers" [disabled]="viewersState === 'loading'" (click)="showMoreViewers()">{{ 'games.showMore' | t }}</button>
+          }
+          @if (viewersState === 'failed') { <p class="note" role="alert">{{ 'playthrough.audienceFailed' | t }}</p> }
+          <p class="note">
+            {{ 'recap.chatNote' | t }}
+            @if (run.audience.recordedStreamsCount < run.streams.length) { {{ 'playthrough.partialAudience' | t: { recorded: run.audience.recordedStreamsCount, total: run.streams.length } }} }
+          </p>
+        }
+      </section>
     }
+
     <a class="all" [routerLink]="game.twitchId | gamePath: game.name" [state]="{ gameSource: 'streamer_game' }">{{ 'streamerGame.all' | t }} <span aria-hidden="true">→</span></a>
   }
 </div>

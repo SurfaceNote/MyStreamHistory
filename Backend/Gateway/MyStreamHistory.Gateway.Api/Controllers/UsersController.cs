@@ -87,6 +87,23 @@ public class UsersController(IMapper mapper, IMediator mediator, ChannelActivity
         return this.Success(game);
     }
 
+    /// <summary>Next viewers in chat of one playthrough, or, without its id, on the streams of the game outside playthroughs.</summary>
+    [HttpGet("{twitchId}/games/{gameId}/viewers")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(ApiResultContainer<PlaythroughAudienceDto>), 200)]
+    [ProducesResponseType(typeof(ApiResultContainer), 404)]
+    public async Task<ActionResult<ApiResultContainer<PlaythroughAudienceDto>>> GetStreamerGameViewers(
+        [FromRoute] int twitchId,
+        [FromRoute] string gameId,
+        [FromQuery] Guid? playthrough = null,
+        [FromQuery] int offset = 0,
+        CancellationToken cancellationToken = default)
+    {
+        var audience = await mediator.Send(new GetStreamerGameViewersQuery(twitchId, gameId, playthrough, offset), cancellationToken);
+        Response.Headers.CacheControl = "public, max-age=60";
+        return this.Success(audience);
+    }
+
     [HttpGet("{twitchId}/top-viewers")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(ApiResultContainer<List<ViewerStatsDto>>), 200)]

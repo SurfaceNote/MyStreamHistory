@@ -20,7 +20,8 @@ public sealed record GameSegmentRow(
     DateTime SessionStartedAt,
     DateTime? SessionEndedAt,
     DateTime StartedAt,
-    DateTime? EndedAt);
+    DateTime? EndedAt,
+    Guid StreamCategoryId);
 
 /// <summary>A game the site knows but nobody has streamed: an administrator added it.</summary>
 public sealed record GameCategoryRow(Guid TwitchCategoryId, string TwitchId, string Name, string BoxArtUrl, string? IgdbId);
@@ -74,7 +75,42 @@ public sealed record GameStreamerStats(
     GamePlaythroughSummary? Playthrough);
 
 /// <summary>One streamer's history with one game; streams go newest first.</summary>
-public sealed record StreamerGameStats(GameSummary Summary, GameStreamerStats Streamer, IReadOnlyList<GameStreamStats> Streams);
+public sealed record StreamerGameStats(
+    GameSummary Summary,
+    GameStreamerStats Streamer,
+    IReadOnlyList<GameStreamStats> Streams,
+    IReadOnlyList<PlaythroughHistory> Playthroughs,
+    // What was streamed outside the playthroughs; null when nothing was.
+    GameHistory? History);
+
+/// <summary>A streamer's playthrough with its segments; the list is empty for a planned game.</summary>
+public sealed record PlaythroughRow(
+    Guid Id,
+    PlaythroughStatus Status,
+    DateTime CreatedAt,
+    IReadOnlyList<GameSegmentRow> Segments);
+
+/// <summary>A game stream by stream, oldest first; there is at least one stream.</summary>
+public record GameHistory(double Hours, IReadOnlyList<PlaythroughStreamStats> Streams);
+
+/// <summary>The history of one playthrough.</summary>
+public sealed record PlaythroughHistory(
+    Guid Id,
+    int RunNumber,
+    PlaythroughStatus Status,
+    double Hours,
+    IReadOnlyList<PlaythroughStreamStats> Streams) : GameHistory(Hours, Streams);
+
+public sealed record PlaythroughStreamStats(
+    Guid StreamSessionId,
+    DateTime StartedAt,
+    bool IsLiveWithGame,
+    double Hours,
+    // From the first stream of the history to the end of this one.
+    double TotalHours,
+    // Full days without the game since the previous stream of the history.
+    int DaysSincePrevious,
+    IReadOnlyList<Guid> StreamCategoryIds);
 
 /// <summary><see cref="Hours"/> is the time spent on the game, not the length of the whole stream.</summary>
 public sealed record GameStreamStats(Guid StreamSessionId, DateTime StartedAt, DateTime? EndedAt, bool IsLiveWithGame, double Hours);

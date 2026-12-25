@@ -16,4 +16,10 @@ public interface IGameStatsRepository
     Task<IReadOnlyList<GamePlaythroughRow>> GetPlaythroughsAsync(
         IReadOnlyCollection<Guid> twitchCategoryIds,
         CancellationToken cancellationToken = default);
+
+    /// <summary>One streamer's playthroughs of a category with their segments.</summary>
+    Task<IReadOnlyList<PlaythroughRow>> GetStreamerPlaythroughsAsync(
+        string categoryTwitchId,
+        int twitchUserId,
+        CancellationToken cancellationToken = default);
 }

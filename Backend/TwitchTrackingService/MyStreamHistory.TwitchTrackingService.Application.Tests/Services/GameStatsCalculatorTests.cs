@@ -47,6 +47,63 @@ public class GameStatsCalculatorTests
     }
 
     [Fact]
+    public void PlaythroughGoesOldestFirstWithRunningTotalsAndBreaks()
+    {
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        var start = Now.AddDays(-20);
+        var history = Assert.Single(GameStatsCalculator.BuildPlaythroughs(
+        [
+            Run(PlaythroughStatus.Completed, start,
+                Segment(1, second, start.AddDays(12), hours: 3),
+                Segment(1, first, start, hours: 1),
+                // Back to the game later in the same stream: one stream, no break.
+                Segment(1, first, start.AddHours(2), hours: 1.5))
+        ], Now));
+
+        Assert.Equal(5.5, history.Hours, 3);
+        Assert.Equal(new[] { first, second }, history.Streams.Select(s => s.StreamSessionId));
+        Assert.Equal(new[] { 2.5, 3 }, history.Streams.Select(s => Math.Round(s.Hours, 3)));
+        Assert.Equal(new[] { 2.5, 5.5 }, history.Streams.Select(s => Math.Round(s.TotalHours, 3)));
+        // 12 days minus the 3.5 hours the first stream took.
+        Assert.Equal(new[] { 0, 11 }, history.Streams.Select(s => s.DaysSincePrevious));
+        Assert.Equal(new[] { 2, 1 }, history.Streams.Select(s => s.StreamCategoryIds.Count));
+    }
+
+    [Fact]
+    public void HistoryOfAGameWithoutPlaythroughsCoversEveryStream()
+    {
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        var history = GameStatsCalculator.BuildHistory(
+            [Segment(1, second, Now.AddDays(-1), hours: 2), Segment(1, first, Now.AddDays(-10), hours: 1)], Now);
+
+        Assert.Equal(3, history.Hours, 3);
+        Assert.Equal(new[] { first, second }, history.Streams.Select(s => s.StreamSessionId));
+        Assert.Equal(new[] { 0, 8 }, history.Streams.Select(s => s.DaysSincePrevious));
+    }
+
+    [Fact]
+    public void PlaythroughsAreNumberedByStartAndOnesWithoutStreamsAreLeftOut()
+    {
+        var histories = GameStatsCalculator.BuildPlaythroughs(
+        [
+            Run(PlaythroughStatus.Playing, Now.AddDays(-30), Segment(1, Guid.NewGuid(), Now.AddHours(-2), hours: null, sessionLive: true)),
+            Run(PlaythroughStatus.Planned, Now.AddDays(-5)),
+            // Added to the site last, but played first.
+            Run(PlaythroughStatus.Completed, Now.AddDays(-1), Segment(1, Guid.NewGuid(), Now.AddDays(-60), hours: 1))
+        ], Now);
+
+        Assert.Equal(
+            new[] { (1, PlaythroughStatus.Completed), (3, PlaythroughStatus.Playing) },
+            histories.Select(h => (h.RunNumber, h.Status)));
+        var live = Assert.Single(histories[1].Streams);
+        Assert.True(live.IsLiveWithGame);
+        Assert.Equal(2, live.Hours, 3);
+    }
+
+    private static PlaythroughRow Run(PlaythroughStatus status, DateTime createdAt, params GameSegmentRow[] segments) =>
+        new(Guid.NewGuid(), status, createdAt, segments);
+
+    [Fact]
     public void SummaryCountsChannelsStreamsAndDates()
     {
         var first = Now.AddDays(-40);
@@ -278,5 +335,6 @@ public class GameStatsCalculatorTests
             startedAt,
             sessionLive ? null : startedAt.AddHours(hours ?? 0),
             startedAt,
-            hours == null ? null : startedAt.AddHours(hours.Value));
+            hours == null ? null : startedAt.AddHours(hours.Value),
+            Guid.NewGuid());
 }

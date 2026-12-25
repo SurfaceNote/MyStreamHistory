@@ -11,7 +11,9 @@ public interface IViewerCategoryWatchRepository
     Task<List<ViewerCategoryWatch>> GetByViewerIdAsync(Guid viewerId, CancellationToken cancellationToken = default);
     Task<List<ViewerCategoryWatch>> GetByStreamCategoryIdAsync(Guid streamCategoryId, CancellationToken cancellationToken = default);
     Task<List<ViewerCategoryWatch>> GetByStreamCategoryIdsAsync(List<Guid> streamCategoryIds, CancellationToken cancellationToken = default);
+    /// <summary>Viewers of each playthrough without the broadcaster and accounts excluded from rankings.</summary>
     Task<List<UniqueViewerCountDto>> GetUniqueViewerCountsAsync(
+        string streamerTwitchUserId,
         IReadOnlyCollection<UniqueViewerCountQueryDto> playthroughs,
         CancellationToken cancellationToken = default);
     Task BulkUpsertAsync(List<ViewerCategoryWatch> watches, CancellationToken cancellationToken = default);

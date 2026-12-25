@@ -53,6 +53,50 @@ public static class GameStatsCalculator
             .OrderByDescending(s => s.StartedAt)
             .ToList();
 
+    /// <summary>
+    /// Playthroughs with streams, in the order they were started. Numbers match the profile shelf
+    /// (GetStreamerStatisticsQueryHandler.NumberRuns in Gateway), so a planned playthrough also takes one.
+    /// </summary>
+    public static IReadOnlyList<PlaythroughHistory> BuildPlaythroughs(IEnumerable<PlaythroughRow> playthroughs, DateTime now) =>
+        playthroughs
+            .OrderBy(p => p.Segments.Count > 0 ? p.Segments.Min(s => s.StartedAt) : p.CreatedAt)
+            .ThenBy(p => p.CreatedAt)
+            .Select((playthrough, index) => (playthrough, number: index + 1))
+            .Where(item => item.playthrough.Segments.Count > 0)
+            .Select(item =>
+            {
+                var history = BuildHistory(item.playthrough.Segments, now);
+                return new PlaythroughHistory(item.playthrough.Id, item.number, item.playthrough.Status, history.Hours, history.Streams);
+            })
+            .ToList();
+
+    /// <summary>One streamer's segments with a game as streams with running totals and breaks, oldest first.</summary>
+    public static GameHistory BuildHistory(IEnumerable<GameSegmentRow> segments, DateTime now)
+    {
+        var streams = new List<PlaythroughStreamStats>();
+        var totalHours = 0d;
+        DateTime? previousEnd = null;
+        foreach (var stream in segments
+            .GroupBy(s => s.StreamSessionId)
+            .OrderBy(group => group.Min(s => s.StartedAt)))
+        {
+            var startedAt = stream.Min(s => s.StartedAt);
+            var hours = stream.Sum(s => Duration(s, now, DateTime.MinValue));
+            totalHours += hours;
+            streams.Add(new PlaythroughStreamStats(
+                stream.Key,
+                stream.First().SessionStartedAt,
+                stream.Any(s => IsOpenOnLiveStream(s, now)),
+                hours,
+                totalHours,
+                previousEnd == null ? 0 : Math.Max(0, (int)(startedAt - previousEnd.Value).TotalDays),
+                stream.Select(s => s.StreamCategoryId).ToList()));
+            previousEnd = stream.Max(s => SegmentEnd(s, now) ?? s.StartedAt);
+        }
+
+        return new GameHistory(totalHours, streams);
+    }
+
     private static GameStats BuildGame(
         List<GameSegmentRow> segments,
         Dictionary<(Guid, int), List<GamePlaythroughRow>> playthroughsByGameAndUser,

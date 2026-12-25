@@ -83,7 +83,11 @@
             <li>
               <app-game-art [src]="item.boxArtUrl" />
               <div>
-                <strong>{{ item.gameName }}</strong>
+                <strong>
+                  @if (item.gameTwitchId | gamePath: item.gameName : streamDetails!.twitchUserId; as path) {
+                    <a [routerLink]="path" [queryParams]="{ playthrough: item.playthroughId }" [state]="{ gameSource: 'stream_page' }">{{ item.gameName }}</a>
+                  } @else { {{ item.gameName }} }
+                </strong>
                 <span>{{ 'recap.playthroughStream' | t: { number: item.streamNumber } }} · <span class="game-status" [attr.data-status]="item.status">{{ playthroughStatusLabels[item.status] | t }}</span></span>
               </div>
             </li>

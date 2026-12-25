@@ -1,4 +1,5 @@
 import { PlaythroughStatus } from './playthrough.model';
+import { ViewerLevel } from './viewer-stats.model';
 
 /** Statistics of one Twitch category across every streamer on the site (`GET /games/{twitchId}`). */
 export interface GameSummary {
@@ -49,6 +50,55 @@ export interface StreamerGame {
   streamer: GameStreamer;
   /** Newest first. */
   streams: StreamerGameStream[];
+  /** Playthroughs with at least one stream, in the order they were started. */
+  playthroughs?: StreamerGamePlaythrough[];
+  /** What was streamed outside playthroughs: everything when there are none; null when nothing is left. */
+  history?: StreamerGameHistory | null;
+}
+
+/** How a streamer went through the game stream by stream and who was in chat. */
+export interface StreamerGameHistory {
+  minutes: number;
+  /** Oldest first. The last stream of a completed playthrough is its finale. */
+  streams: PlaythroughStream[];
+  /** Null when the audience could not be loaded. */
+  audience?: PlaythroughAudience | null;
+}
+
+export interface StreamerGamePlaythrough extends StreamerGameHistory {
+  id: string;
+  /** The same number as on the profile shelf. */
+  runNumber: number;
+  status: PlaythroughStatus;
+}
+
+export interface PlaythroughStream {
+  id: string;
+  startedAt: string;
+  isLive: boolean;
+  minutes: number;
+  /** Minutes on the game from the first stream to the end of this stream. */
+  totalMinutes: number;
+  /** Full days without the game since the previous stream. */
+  daysSincePrevious: number;
+}
+
+/** Chat accounts without the broadcaster and bots. */
+export interface PlaythroughAudience {
+  /** Streams with recorded chat accounts. */
+  recordedStreamsCount: number;
+  viewersCount: number;
+  /** The first of them, longest time in chat first; the rest is loaded in pages. */
+  viewers: PlaythroughViewer[];
+}
+
+export interface PlaythroughViewer {
+  twitchUserId: string;
+  displayName: string;
+  profileImageUrl?: string | null;
+  minutes: number;
+  streamsCount: number;
+  level?: ViewerLevel | null;
 }
 
 export interface StreamerGameStream {

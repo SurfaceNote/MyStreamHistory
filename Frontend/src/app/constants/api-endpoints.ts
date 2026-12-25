@@ -25,6 +25,9 @@ export const API_ENDPOINTS = {
     GAME: (twitchId: string) => `${environment.api_url}/games/${encodeURIComponent(twitchId)}`,
     STREAMER_GAME: (twitchId: string, gameId: string) =>
         `${environment.api_url}/user/${encodeURIComponent(twitchId)}/games/${encodeURIComponent(gameId)}`,
+    STREAMER_GAME_VIEWERS: (twitchId: string, gameId: string, playthroughId: string | null, offset: number) =>
+        `${environment.api_url}/user/${encodeURIComponent(twitchId)}/games/${encodeURIComponent(gameId)}/viewers?`
+        + (playthroughId ? `playthrough=${encodeURIComponent(playthroughId)}&` : '') + `offset=${offset}`,
     GAMES: (query: GamesCatalogQuery) => {
         const params = new URLSearchParams();
         if (query.search) params.set('search', query.search);

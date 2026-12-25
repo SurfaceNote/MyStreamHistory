@@ -86,7 +86,7 @@ describe('Stream audience chart', () => {
       durationMinutes: 180, averageDurationMinutes: 120, peakViewers: 14, averageViewers: 9.5, chatAccounts: 12, averageChatAccounts: 8,
       newCount: 2, returningCount: 1, newViewers: [viewer('a'), viewer('b')], returningViewers: [viewer('c', { missedStreams: 4 })],
       streakViewers: [viewer('d', { streak: 6 })], topChatters: [],
-      playthroughs: [{ playthroughId: 'p', gameName: 'Mortal Shell II', boxArtUrl: '', status: 'Playing', streamNumber: 5, streamsCount: 5 }]
+      playthroughs: [{ playthroughId: 'p', gameTwitchId: '501', gameName: 'Mortal Shell II', boxArtUrl: '', status: 'Playing', streamNumber: 5, streamsCount: 5 }]
     };
     const f = create(data, 'browser', recap);
     f.detectChanges();
@@ -98,6 +98,7 @@ describe('Stream audience chart', () => {
     expect(section.textContent).toContain('after 4 missed streams');
     expect(section.textContent).toContain('6 streams in a row');
     expect(section.textContent).toContain('Stream 5 of the playthrough');
+    expect(section.querySelector('.recap-playthroughs a')!.getAttribute('href')).toBe('/profile/1/game/501-mortal-shell-ii?playthrough=p');
     const text = f.componentInstance.recapText(recap as any, data);
     expect(text).toContain('First time in chat: User a, User b');
     expect(text).toContain('Mortal Shell II: stream 5 of the playthrough');

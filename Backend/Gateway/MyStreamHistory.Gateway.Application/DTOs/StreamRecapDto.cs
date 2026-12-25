@@ -50,6 +50,8 @@ public class RecapViewerDto
 public class RecapPlaythroughDto
 {
     public Guid PlaythroughId { get; set; }
+    /// <summary>Twitch category id: the game part of the playthrough page address.</summary>
+    public string GameTwitchId { get; set; } = string.Empty;
     public string GameName { get; set; } = string.Empty;
     public string BoxArtUrl { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;

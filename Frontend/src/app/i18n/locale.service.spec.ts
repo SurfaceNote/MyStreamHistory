@@ -53,6 +53,12 @@ describe('Localization', () => {
       }
     }
   });
+  it('picks Czech noun forms for whole numbers and fractions', () => {
+    navigate('/cs/games');
+    expect([1, 3, 26, 1.5].map(count => locale.countLabel('streams', count))).toEqual(['stream', 'streamy', 'streamů', 'streamu']);
+    expect([1, 3, 5, 1.5].map(count => locale.countLabel('hours', count))).toEqual(['hodina živě', 'hodiny živě', 'hodin živě', 'hodiny živě']);
+    expect(locale.countLabel('games', 0)).toBe('her');
+  });
   it('preserves the public object, query and fragment across languages', () => {
     for (const { code } of LANGUAGES) {
       expect(localizedPath('/ru/profile/123?period=7d#games', code)).toBe((code === 'en' ? '' : '/' + code) + '/profile/123?period=7d#games');

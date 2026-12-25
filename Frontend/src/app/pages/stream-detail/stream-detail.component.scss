@@ -420,7 +420,7 @@
   display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 0; padding: 0; list-style: none;
   li { display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; border: 1px solid var(--border); border-radius: 12px; background: #0d1527b3; --game-art-width: 34px; min-width: 0; }
   div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  strong { font-size: 14px; overflow-wrap: anywhere; }
+  strong { font-size: 14px; overflow-wrap: anywhere; a:hover { color: var(--accent); } }
   span { color: var(--muted); font-size: 12px; }
   .game-status { padding: 1px 7px; font-size: 12px; }
 }

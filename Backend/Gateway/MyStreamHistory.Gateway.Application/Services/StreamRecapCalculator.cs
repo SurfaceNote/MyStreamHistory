@@ -134,6 +134,7 @@ public static class StreamRecapCalculator
             result.Add(new RecapPlaythroughDto
             {
                 PlaythroughId = playthrough.Id,
+                GameTwitchId = playthrough.TwitchCategoryTwitchId,
                 GameName = playthrough.GameName,
                 BoxArtUrl = playthrough.BoxArtUrl,
                 Status = playthrough.Status,

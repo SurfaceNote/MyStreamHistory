@@ -37,6 +37,7 @@ export interface RecapViewer {
 
 export interface RecapPlaythrough {
   playthroughId: string;
+  gameTwitchId?: string;
   gameName: string;
   boxArtUrl: string;
   status: string;

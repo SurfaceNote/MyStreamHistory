@@ -339,6 +339,38 @@ public class CommunityPostgresTests
     private static DateTime CommunityCalculatorMinute(DateTime value) => new(value.Ticks - value.Ticks % TimeSpan.TicksPerMinute, DateTimeKind.Utc);
 
     [PostgresFact]
+    public async Task PlaythroughViewerCountsLeaveOutTheBroadcasterAndBots()
+    {
+        await using var fixture = await Database.Create();
+        await using var db = fixture.Viewers();
+        var (segment, second, ownerOnly) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        foreach (var (id, login, segments) in new (string, string, Guid[])[]
+                 {
+                     ("1", "anna", [segment, second]), ("2", "boris", [second]),
+                     ("3", "NightBot", [segment]), ("10", "streamer", [segment, ownerOnly])
+                 })
+        {
+            var viewer = new Viewer { Id = Guid.NewGuid(), TwitchUserId = id, Login = login, DisplayName = login };
+            db.Add(viewer);
+            foreach (var category in segments)
+                db.Add(new ViewerCategoryWatch { Id = Guid.NewGuid(), ViewerId = viewer.Id, StreamCategoryId = category, MinutesWatched = 5 });
+        }
+        await db.SaveChangesAsync();
+        var (run, empty, planned) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+
+        var counts = (await new ViewerCategoryWatchRepository(db).GetUniqueViewerCountsAsync("10",
+        [
+            new() { PlaythroughId = run, StreamCategoryIds = [segment, second] },
+            new() { PlaythroughId = empty, StreamCategoryIds = [ownerOnly] },
+            new() { PlaythroughId = planned }
+        ])).ToDictionary(c => c.PlaythroughId, c => c.UniqueViewerCount);
+
+        Assert.Equal(2, counts[run]);
+        Assert.Equal(0, counts[empty]);
+        Assert.Equal(0, counts[planned]);
+    }
+
+    [PostgresFact]
     public async Task AudienceMigrationsPreserveLastValueAndStoreDistinctSamples()
     {
         await using var fixture = await Database.Create();

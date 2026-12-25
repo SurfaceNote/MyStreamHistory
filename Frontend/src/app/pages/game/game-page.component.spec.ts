@@ -103,6 +103,8 @@ describe('Game page', () => {
     expect(navigations).toEqual([]);
     expect(element.querySelector('h1')!.textContent).toContain('colin mcrae: DiRT 2');
     expect([...element.querySelectorAll('a.row .name')].map(n => n.textContent)).toEqual(['kination', 'SibirskyMraz']);
+    expect([...element.querySelectorAll('a.row')].map(link => link.getAttribute('href')))
+      .toEqual(['/profile/1/game/22197-colin-mcrae-dirt-2', '/profile/2/game/22197-colin-mcrae-dirt-2']);
     expect(element.querySelector('.status[data-status="Completed"]')).not.toBeNull();
     expect(seo.at(-1)!.noIndex).toBeFalse();
     expect(seo.at(-1)!.image).toBe('https://box/288x384.jpg');

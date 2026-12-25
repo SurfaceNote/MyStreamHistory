@@ -1,6 +1,8 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using MyStreamHistory.Gateway.Application.Queries;
 using MyStreamHistory.Shared.Application.Transport;
 using MyStreamHistory.Shared.Base.Contracts.Games;
+using MyStreamHistory.Shared.Base.Contracts.Viewers;
 using MyStreamHistory.Shared.Base.Error;
 using MyStreamHistory.Shared.Base.Exceptions;
 using Xunit;
@@ -107,16 +109,122 @@ public class GameQueriesTests
         var game = new StreamerGameDto { Streams = [new StreamerGameStreamDto { Minutes = 95 }] };
         var bus = new GameBus(new GetStreamerGameResponse { Game = game });
 
-        Assert.Same(game, await new GetStreamerGameQueryHandler(bus).Handle(new GetStreamerGameQuery(7, "22197"), default));
+        Assert.Same(game, await new GetStreamerGameQueryHandler(bus, NullLogger<GetStreamerGameQueryHandler>.Instance).Handle(new GetStreamerGameQuery(7, "22197"), default));
         var sent = Assert.IsType<GetStreamerGameRequest>(bus.Sent);
         Assert.Equal((7, "22197"), (sent.TwitchUserId, sent.CategoryTwitchId));
 
         var empty = await Assert.ThrowsAsync<AppException>(() => new GetStreamerGameQueryHandler(
-            new GameBus(new GetStreamerGameResponse())).Handle(new GetStreamerGameQuery(7, "22197"), default));
+            new GameBus(new GetStreamerGameResponse()), NullLogger<GetStreamerGameQueryHandler>.Instance).Handle(new GetStreamerGameQuery(7, "22197"), default));
         Assert.Equal(ErrorCodes.NotFound, empty.ErrorCode);
         var unasked = new GameBus(new GetStreamerGameResponse());
-        await Assert.ThrowsAsync<AppException>(() => new GetStreamerGameQueryHandler(unasked).Handle(new GetStreamerGameQuery(7, "hades"), default));
+        await Assert.ThrowsAsync<AppException>(() => new GetStreamerGameQueryHandler(unasked, NullLogger<GetStreamerGameQueryHandler>.Instance).Handle(new GetStreamerGameQuery(7, "hades"), default));
         Assert.Null(unasked.Sent);
+    }
+
+    [Fact]
+    public async Task PlaythroughsGetTheirAudience()
+    {
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        var audience = new PlaythroughAudienceDto { ViewersCount = 4 };
+        var bus = new AudienceBus(
+            PlaythroughGame(first, second),
+            new GetPlaythroughAudienceResponse { Playthroughs = [new() { PlaythroughId = second, Audience = audience }] });
+
+        var game = await new GetStreamerGameQueryHandler(bus, NullLogger<GetStreamerGameQueryHandler>.Instance)
+            .Handle(new GetStreamerGameQuery(7, "22197"), default);
+
+        Assert.Equal("7", bus.Asked!.StreamerTwitchUserId);
+        Assert.Equal([first, second], bus.Asked.Playthroughs.Select(p => p.PlaythroughId));
+        Assert.Null(game.Playthroughs[0].Audience);
+        Assert.Same(audience, game.Playthroughs[1].Audience);
+    }
+
+    [Fact]
+    public async Task GameIsShownWithoutTheAudienceWhenViewerServiceFails()
+    {
+        var bus = new AudienceBus(PlaythroughGame(Guid.NewGuid()), null);
+
+        var game = await new GetStreamerGameQueryHandler(bus, NullLogger<GetStreamerGameQueryHandler>.Instance)
+            .Handle(new GetStreamerGameQuery(7, "22197"), default);
+
+        Assert.Null(Assert.Single(game.Playthroughs).Audience);
+    }
+
+    [Fact]
+    public async Task StreamsOutsidePlaythroughsGetTheirAudience()
+    {
+        var audience = new PlaythroughAudienceDto { ViewersCount = 4 };
+        var response = new GetStreamerGameResponse
+        {
+            Game = new StreamerGameDto { History = new StreamerGameHistoryDto() },
+            PlaythroughSegments = [new PlaythroughAudienceQuery()]
+        };
+        var bus = new AudienceBus(response, new GetPlaythroughAudienceResponse { Playthroughs = [new() { Audience = audience }] });
+
+        var game = await new GetStreamerGameQueryHandler(bus, NullLogger<GetStreamerGameQueryHandler>.Instance)
+            .Handle(new GetStreamerGameQuery(7, "22197"), default);
+
+        Assert.Same(audience, game.History!.Audience);
+    }
+
+    [Fact]
+    public async Task NextViewersAreAskedForTheChosenPlaythroughOnly()
+    {
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        var audience = new PlaythroughAudienceDto { ViewersCount = 40 };
+        AudienceBus Bus() => new(
+            PlaythroughGame(first, second),
+            new GetPlaythroughAudienceResponse { Playthroughs = [new() { PlaythroughId = second, Audience = audience }] });
+
+        var bus = Bus();
+        Assert.Same(audience, await new GetStreamerGameViewersQueryHandler(bus).Handle(new(7, "22197", second, 10), default));
+        Assert.Equal([second], bus.Asked!.Playthroughs.Select(p => p.PlaythroughId));
+        Assert.Equal(("7", 10, 20), (bus.Asked.StreamerTwitchUserId, bus.Asked.Offset, bus.Asked.Limit));
+
+        // Another channel's playthrough, and streams outside playthroughs when there are none.
+        foreach (var unknown in new Guid?[] { Guid.NewGuid(), null })
+        {
+            bus = Bus();
+            var error = await Assert.ThrowsAsync<AppException>(() =>
+                new GetStreamerGameViewersQueryHandler(bus).Handle(new(7, "22197", unknown, 0), default));
+            Assert.Equal(ErrorCodes.NotFound, error.ErrorCode);
+            Assert.Null(bus.Asked);
+        }
+    }
+
+    private static GetStreamerGameResponse PlaythroughGame(params Guid[] ids) => new()
+    {
+        Game = new StreamerGameDto { Playthroughs = ids.Select(id => new StreamerGamePlaythroughDto { Id = id }).ToList() },
+        PlaythroughSegments = ids.Select(id => new PlaythroughAudienceQuery { PlaythroughId = id }).ToList()
+    };
+
+    /// <summary>Answers the game request and then the audience request; a null audience is a failure.</summary>
+    private sealed class AudienceBus(GetStreamerGameResponse game, GetPlaythroughAudienceResponse? audience) : ITransportBus
+    {
+        public GetPlaythroughAudienceRequest? Asked { get; private set; }
+
+        public Task<TransportResponse<TResponse>> SendRequestAsync<TRequest, TResponse>(
+            TRequest request,
+            CancellationToken cancellationToken = default)
+            where TRequest : class where TResponse : class
+        {
+            Asked ??= request as GetPlaythroughAudienceRequest;
+            object? response = Asked == null ? game : audience;
+            return response == null
+                ? throw new TimeoutException()
+                : Task.FromResult(new TransportResponse<TResponse> { Success = (TResponse)response });
+        }
+
+        public Task PublishAsync<T>(T message, CancellationToken cancellationToken = default) where T : class =>
+            throw new NotSupportedException();
+
+        public Task<EmptyResponse> SendRequestAsync<TRequest>(TRequest request, CancellationToken cancellationToken = default)
+            where TRequest : class => throw new NotSupportedException();
+
+        public Task<TransportResponse<TSuccess, TFailure>> SendRequestAsync<TRequest, TSuccess, TFailure>(
+            TRequest request,
+            CancellationToken cancellationToken = default)
+            where TRequest : class where TSuccess : class where TFailure : class => throw new NotSupportedException();
     }
 
     [Fact]

@@ -21,12 +21,12 @@ export function gameIdFromSegment(segment: string | null | undefined): string | 
   return /^(\d{1,20})(?:-|$)/.exec(segment ?? '')?.[1] ?? null;
 }
 
-/** Where a visitor opened a game page from; reported with the `game_page_open` analytics event. */
+/** Where a visitor opened a game page or a streamer's game page from; reported with the event of opening it. */
 export type GameLinkSource =
-  | 'streamer_game' | 'article' | 'catalog' | 'profile_games' | 'profile_top_games' | 'profile_playthroughs' | 'stream_page' | 'viewer_stats';
+  | 'game_page' | 'streamer_game' | 'article' | 'catalog' | 'profile_games' | 'profile_top_games' | 'profile_playthroughs' | 'stream_page' | 'viewer_stats';
 
 const SOURCES: readonly GameLinkSource[] =
-  ['streamer_game', 'article', 'catalog', 'profile_games', 'profile_top_games', 'profile_playthroughs', 'stream_page', 'viewer_stats'];
+  ['game_page', 'streamer_game', 'article', 'catalog', 'profile_games', 'profile_top_games', 'profile_playthroughs', 'stream_page', 'viewer_stats'];
 
 /** Navigation state for a link to a game page; it keeps the source out of the URL. */
 export function gameLinkState(source: GameLinkSource): { gameSource: GameLinkSource } {

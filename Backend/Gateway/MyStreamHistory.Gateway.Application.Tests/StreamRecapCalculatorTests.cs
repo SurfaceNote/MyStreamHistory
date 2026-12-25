@@ -108,6 +108,7 @@ public class StreamRecapCalculatorTests
     {
         var playthrough = new PlaythroughDto
         {
+            TwitchCategoryTwitchId = "22197",
             Id = Guid.NewGuid(), GameName = "Mortal Shell II", Status = "Playing",
             StreamCategories =
             [
@@ -119,6 +120,7 @@ public class StreamRecapCalculatorTests
             new Dictionary<Guid, int>(), [playthrough], Start.AddHours(4));
 
         var item = Assert.Single(recap.Playthroughs);
+        Assert.Equal(playthrough.TwitchCategoryTwitchId, item.GameTwitchId);
         Assert.Equal(3, item.StreamNumber);
         Assert.Equal(3, item.StreamsCount);
         Assert.False(recap.ViewerDataAvailable);

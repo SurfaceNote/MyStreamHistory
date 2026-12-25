@@ -488,7 +488,7 @@ describe('StreamerProfileComponent', () => {
   });
 
   it('labels replays by run number instead of the stored playthrough title', () => {
-    const run = (id: string, runNumber: number) => ({ playthroughId: id, gameName: 'Mortal Shell II', title: 'Mortal Shell II 2026-08-24', status: 'Completed', twitchCategoryId: 'g', twitchCategoryTwitchId: 'g', boxArtUrl: '', uniqueViewersCount: 4, totalHours: 3, streamsCount: 5, runNumber, runsCount: 2, firstStreamStartedAt: '2026-08-24T18:00:00Z', lastStreamStartedAt: '2026-10-15T18:00:00Z' });
+    const run = (id: string, runNumber: number) => ({ playthroughId: id, gameName: 'Mortal Shell II', title: 'Mortal Shell II 2026-08-24', status: 'Completed', twitchCategoryId: 'g', twitchCategoryTwitchId: '501', boxArtUrl: '', uniqueViewersCount: 4, totalHours: 3, streamsCount: 5, runNumber, runsCount: 2, firstStreamStartedAt: '2026-08-24T18:00:00Z', lastStreamStartedAt: '2026-10-15T18:00:00Z' });
     component.statistics = { ...statistics, playthroughs: [run('a', 1), run('b', 2)] };
     fixture.detectChanges();
     const shelf: HTMLElement = fixture.nativeElement.querySelector('.overview-playthroughs');
@@ -497,6 +497,10 @@ describe('StreamerProfileComponent', () => {
     expect(shelf.querySelector('.shelf-run')?.textContent).toContain('#1');
     expect(shelf.textContent).toContain('Last stream');
     expect(shelf.querySelector('select')).toBeNull();
+    // Each run opens its own history on the game page.
+    const links = [...shelf.querySelectorAll('a')].map(link => link.getAttribute('href'));
+    expect(links).toContain('/profile/1/game/501-mortal-shell-ii?playthrough=a');
+    expect(links).toContain('/profile/1/game/501-mortal-shell-ii?playthrough=b');
   });
 
 });

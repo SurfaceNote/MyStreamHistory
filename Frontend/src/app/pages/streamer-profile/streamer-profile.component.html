@@ -598,7 +598,7 @@
           <app-game-art [src]="game.boxArtUrl" [large]="true" />
         </div>
         <div class="shelf-copy">
-          <h3 class="shelf-name" [title]="game.gameName"><a class="game-card-link" [routerLink]="game.twitchCategoryTwitchId | gamePath: game.gameName : twitchId" [state]="{ gameSource: 'profile_playthroughs' }">{{ game.gameName }}</a></h3>
+          <h3 class="shelf-name" [title]="game.gameName"><a class="game-card-link" [routerLink]="game.twitchCategoryTwitchId | gamePath: game.gameName : twitchId" [queryParams]="(game.runsCount ?? 1) > 1 ? { playthrough: game.playthroughId } : null" [state]="{ gameSource: 'profile_playthroughs' }">{{ game.gameName }}</a></h3>
           <p class="shelf-run">{{ 'shelf.runNumber' | t: { number: game.runNumber ?? 1 } }}</p>
           <dl class="shelf-facts">
             @if (game.firstStreamStartedAt && game.lastStreamStartedAt) {

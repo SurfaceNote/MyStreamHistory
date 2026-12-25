@@ -63,6 +63,7 @@ public class GetStreamerStatisticsQueryHandler : IRequestHandler<GetStreamerStat
                     BaseFailedResponseContract>(
                     new GetUniqueViewerCountsRequestContract
                     {
+                        StreamerTwitchUserId = request.TwitchUserId.ToString(),
                         Playthroughs = configuredPlaythroughs.Select(playthrough =>
                             new PlaythroughViewerCountRequestContract
                             {

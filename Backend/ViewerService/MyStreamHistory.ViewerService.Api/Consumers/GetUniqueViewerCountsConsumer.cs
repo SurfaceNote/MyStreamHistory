@@ -23,6 +23,7 @@ public class GetUniqueViewerCountsConsumer(
             }).ToArray();
 
             var counts = await repository.GetUniqueViewerCountsAsync(
+                context.Message.StreamerTwitchUserId,
                 queries,
                 context.CancellationToken);
 

@@ -33,7 +33,8 @@ public class GameStatsRepository(TwitchTrackingDbContext context) : IGameStatsRe
                 sc.StreamSession.StartedAt,
                 sc.StreamSession.EndedAt,
                 sc.StartedAt,
-                sc.EndedAt))
+                sc.EndedAt,
+                sc.Id))
             .ToListAsync(cancellationToken);
     }
 
@@ -65,5 +66,55 @@ public class GameStatsRepository(TwitchTrackingDbContext context) : IGameStatsRe
                     .Distinct()
                     .Count()))
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<PlaythroughRow>> GetStreamerPlaythroughsAsync(
+        string categoryTwitchId,
+        int twitchUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var playthroughs = await context.Set<Domain.Entities.Playthrough>()
+            .AsNoTracking()
+            .Where(p => p.TwitchUserId == twitchUserId && p.TwitchCategory.TwitchId == categoryTwitchId)
+            .Select(p => new { p.Id, p.Status, p.CreatedAt })
+            .ToListAsync(cancellationToken);
+        if (playthroughs.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = playthroughs.Select(p => p.Id).ToList();
+        var segments = await context.Set<Domain.Entities.PlaythroughStreamCategory>()
+            .AsNoTracking()
+            .Where(link => ids.Contains(link.PlaythroughId))
+            .Select(link => new
+            {
+                link.PlaythroughId,
+                Row = new GameSegmentRow(
+                    link.StreamCategory.TwitchCategoryId,
+                    link.StreamCategory.TwitchCategory.TwitchId,
+                    link.StreamCategory.TwitchCategory.Name,
+                    link.StreamCategory.TwitchCategory.BoxArtUrl,
+                    link.StreamCategory.TwitchCategory.IgdbId,
+                    link.StreamCategory.StreamSessionId,
+                    link.StreamCategory.StreamSession.TwitchUserId,
+                    link.StreamCategory.StreamSession.StreamerLogin,
+                    link.StreamCategory.StreamSession.StreamerDisplayName,
+                    link.StreamCategory.StreamSession.StreamerAvatarUrl,
+                    link.StreamCategory.StreamSession.Language,
+                    link.StreamCategory.StreamSession.IsLive,
+                    link.StreamCategory.StreamSession.LastConfirmedLiveAt,
+                    link.StreamCategory.StreamSession.StartedAt,
+                    link.StreamCategory.StreamSession.EndedAt,
+                    link.StreamCategory.StartedAt,
+                    link.StreamCategory.EndedAt,
+                    link.StreamCategoryId)
+            })
+            .ToListAsync(cancellationToken);
+        var byPlaythrough = segments.ToLookup(s => s.PlaythroughId, s => s.Row);
+
+        return playthroughs
+            .Select(p => new PlaythroughRow(p.Id, p.Status, p.CreatedAt, byPlaythrough[p.Id].ToList()))
+            .ToList();
     }
 }

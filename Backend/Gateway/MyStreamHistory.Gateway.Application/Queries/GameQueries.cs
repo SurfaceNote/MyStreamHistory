@@ -1,7 +1,9 @@
 using System.Text.RegularExpressions;
 using MediatR;
+using Microsoft.Extensions.Logging;
 using MyStreamHistory.Shared.Application.Transport;
 using MyStreamHistory.Shared.Base.Contracts.Games;
+using MyStreamHistory.Shared.Base.Contracts.Viewers;
 using MyStreamHistory.Shared.Base.Error;
 using MyStreamHistory.Shared.Base.Exceptions;
 
@@ -30,8 +32,12 @@ public class GetGamePageQueryHandler(ITransportBus bus) : IRequestHandler<GetGam
 
 public record GetStreamerGameQuery(int TwitchUserId, string CategoryTwitchId) : IRequest<StreamerGameDto>;
 
-public class GetStreamerGameQueryHandler(ITransportBus bus) : IRequestHandler<GetStreamerGameQuery, StreamerGameDto>
+public class GetStreamerGameQueryHandler(ITransportBus bus, ILogger<GetStreamerGameQueryHandler> logger)
+    : IRequestHandler<GetStreamerGameQuery, StreamerGameDto>
 {
+    /// <summary>The page is useful without the audience, so a slow ViewerService must not hold it for long.</summary>
+    private static readonly TimeSpan AudienceTimeout = TimeSpan.FromSeconds(5);
+
     public async Task<StreamerGameDto> Handle(GetStreamerGameQuery request, CancellationToken cancellationToken)
     {
         if (!GameIds.IsCategoryId(request.CategoryTwitchId))
@@ -43,10 +49,83 @@ public class GetStreamerGameQueryHandler(ITransportBus bus) : IRequestHandler<Ge
             new GetStreamerGameRequest { CategoryTwitchId = request.CategoryTwitchId, TwitchUserId = request.TwitchUserId },
             cancellationToken);
 
-        return response.Success?.Game ?? throw NotFound();
+        var game = response.Success?.Game ?? throw NotFound();
+        if (response.Success.PlaythroughSegments.Count > 0)
+        {
+            await AddAudienceAsync(game, response.Success.PlaythroughSegments, request.TwitchUserId, cancellationToken);
+        }
+
+        return game;
+    }
+
+    private async Task AddAudienceAsync(
+        StreamerGameDto game,
+        List<PlaythroughAudienceQuery> segments,
+        int twitchUserId,
+        CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(AudienceTimeout);
+        try
+        {
+            var response = await bus.SendRequestAsync<GetPlaythroughAudienceRequest, GetPlaythroughAudienceResponse>(
+                new GetPlaythroughAudienceRequest { StreamerTwitchUserId = twitchUserId.ToString(), Playthroughs = segments },
+                timeout.Token);
+            var audiences = response.Success?.Playthroughs.ToDictionary(p => p.PlaythroughId, p => p.Audience) ?? [];
+            foreach (var playthrough in game.Playthroughs)
+            {
+                playthrough.Audience = audiences.GetValueOrDefault(playthrough.Id);
+            }
+
+            if (game.History != null)
+            {
+                game.History.Audience = audiences.GetValueOrDefault(Guid.Empty);
+            }
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(exception, "Playthrough audience of channel {TwitchUserId} is unavailable", twitchUserId);
+        }
     }
 
     private static AppException NotFound() => new(ErrorCodes.NotFound, "The streamer has not streamed this game");
+}
+
+/// <summary>Next viewers of a playthrough, or, without an id, of the streams outside playthroughs.</summary>
+public record GetStreamerGameViewersQuery(int TwitchUserId, string CategoryTwitchId, Guid? PlaythroughId, int Offset)
+    : IRequest<PlaythroughAudienceDto>;
+
+public class GetStreamerGameViewersQueryHandler(ITransportBus bus) : IRequestHandler<GetStreamerGameViewersQuery, PlaythroughAudienceDto>
+{
+    public const int PageSize = 20;
+
+    public async Task<PlaythroughAudienceDto> Handle(GetStreamerGameViewersQuery request, CancellationToken cancellationToken)
+    {
+        if (!GameIds.IsCategoryId(request.CategoryTwitchId))
+        {
+            throw NotFound();
+        }
+
+        var game = await bus.SendRequestAsync<GetStreamerGameRequest, GetStreamerGameResponse>(
+            new GetStreamerGameRequest { TwitchUserId = request.TwitchUserId, CategoryTwitchId = request.CategoryTwitchId },
+            cancellationToken);
+        var playthrough = game.Success?.PlaythroughSegments.FirstOrDefault(p => p.PlaythroughId == (request.PlaythroughId ?? Guid.Empty))
+            ?? throw NotFound();
+
+        var response = await bus.SendRequestAsync<GetPlaythroughAudienceRequest, GetPlaythroughAudienceResponse>(
+            new GetPlaythroughAudienceRequest
+            {
+                StreamerTwitchUserId = request.TwitchUserId.ToString(),
+                Playthroughs = [playthrough],
+                Offset = Math.Max(0, request.Offset),
+                Limit = PageSize
+            },
+            cancellationToken);
+        return response.Success?.Playthroughs.FirstOrDefault()?.Audience
+            ?? throw new AppException(ErrorCodes.InternalError, "Viewers are unavailable");
+    }
+
+    private static AppException NotFound() => new(ErrorCodes.NotFound, "Playthrough was not found");
 }
 
 internal static class GameIds

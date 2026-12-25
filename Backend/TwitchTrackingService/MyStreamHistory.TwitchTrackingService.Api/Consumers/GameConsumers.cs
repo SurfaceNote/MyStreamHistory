@@ -1,5 +1,6 @@
 using MassTransit;
 using MyStreamHistory.Shared.Base.Contracts.Games;
+using MyStreamHistory.Shared.Base.Contracts.Viewers;
 using MyStreamHistory.TwitchTrackingService.Application.DTOs;
 using MyStreamHistory.TwitchTrackingService.Application.Services;
 
@@ -25,7 +26,11 @@ public class GetStreamerGameConsumer(IGameStatsService gameStats) : IConsumer<Ge
         var game = categoryTwitchId.Length == 0
             ? null
             : await gameStats.GetStreamerGameAsync(categoryTwitchId, context.Message.TwitchUserId, context.CancellationToken);
-        await context.RespondAsync(new GetStreamerGameResponse { Game = GameContractMapper.ToStreamerGame(game) });
+        await context.RespondAsync(new GetStreamerGameResponse
+        {
+            Game = GameContractMapper.ToStreamerGame(game),
+            PlaythroughSegments = GameContractMapper.ToAudienceQueries(game)
+        });
     }
 }
 
@@ -125,9 +130,57 @@ public static class GameContractMapper
                 StartedAt = s.StartedAt,
                 EndedAt = s.EndedAt,
                 IsLive = s.IsLiveWithGame,
-                Minutes = (int)Math.Round(s.Hours * 60, MidpointRounding.AwayFromZero)
-            }).ToList()
+                Minutes = ToMinutes(s.Hours)
+            }).ToList(),
+            Playthroughs = game.Playthroughs.Select(p => new StreamerGamePlaythroughDto
+            {
+                Id = p.Id,
+                RunNumber = p.RunNumber,
+                Status = p.Status.ToString(),
+                Minutes = ToMinutes(p.Hours),
+                Streams = ToHistoryStreams(p)
+            }).ToList(),
+            History = game.History == null
+                ? null
+                : new StreamerGameHistoryDto { Minutes = ToMinutes(game.History.Hours), Streams = ToHistoryStreams(game.History) }
         };
+
+    private static List<PlaythroughStreamDto> ToHistoryStreams(GameHistory history) => history.Streams
+        .Select(s => new PlaythroughStreamDto
+        {
+            Id = s.StreamSessionId,
+            StartedAt = s.StartedAt,
+            IsLive = s.IsLiveWithGame,
+            Minutes = ToMinutes(s.Hours),
+            TotalMinutes = ToMinutes(s.TotalHours),
+            DaysSincePrevious = s.DaysSincePrevious
+        })
+        .ToList();
+
+    public static List<PlaythroughAudienceQuery> ToAudienceQueries(StreamerGameStats? game)
+    {
+        var queries = game?.Playthroughs.Select(p => ToAudienceQuery(p.Id, p)).ToList() ?? [];
+        if (game?.History != null)
+        {
+            queries.Add(ToAudienceQuery(Guid.Empty, game.History));
+        }
+
+        return queries;
+    }
+
+    private static PlaythroughAudienceQuery ToAudienceQuery(Guid id, GameHistory history) => new()
+    {
+        PlaythroughId = id,
+        Segments = history.Streams
+            .SelectMany(stream => stream.StreamCategoryIds.Select(id => new PlaythroughSegmentDto
+            {
+                SegmentId = id,
+                StreamId = stream.StreamSessionId
+            }))
+            .ToList()
+    };
+
+    private static int ToMinutes(double hours) => (int)Math.Round(hours * 60, MidpointRounding.AwayFromZero);
 
     public static GameSummaryDto ToSummary(GameSummary summary) => new()
     {

@@ -39,12 +39,24 @@ public class GameStatsService(IGameStatsRepository repository) : IGameStatsServi
         var stats = await BuildAsync(segments, now, cancellationToken);
         var game = stats.FirstOrDefault();
         var streamer = game?.Streamers.FirstOrDefault(s => s.TwitchUserId == twitchUserId);
-        return streamer == null
-            ? null
-            : new StreamerGameStats(
-                game!.Summary,
-                streamer,
-                GameStatsCalculator.BuildStreams(segments.Where(s => s.TwitchUserId == twitchUserId), now));
+        if (streamer == null)
+        {
+            return null;
+        }
+
+        var own = segments.Where(s => s.TwitchUserId == twitchUserId).ToList();
+        var playthroughs = GameStatsCalculator.BuildPlaythroughs(
+            await repository.GetStreamerPlaythroughsAsync(categoryTwitchId, twitchUserId, cancellationToken),
+            now);
+        // By segments, not streams: one stream may hold a part of a playthrough and something outside it.
+        var played = playthroughs.SelectMany(p => p.Streams).SelectMany(s => s.StreamCategoryIds).ToHashSet();
+        var outside = own.Where(s => !played.Contains(s.StreamCategoryId)).ToList();
+        return new StreamerGameStats(
+            game!.Summary,
+            streamer,
+            GameStatsCalculator.BuildStreams(own, now),
+            playthroughs,
+            outside.Count == 0 ? null : GameStatsCalculator.BuildHistory(outside, now));
     }
 
     public async Task<IReadOnlyList<GameSummary>> GetCatalogAsync(CancellationToken cancellationToken = default)

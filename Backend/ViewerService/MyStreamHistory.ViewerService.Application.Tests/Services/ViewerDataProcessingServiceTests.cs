@@ -361,6 +361,7 @@ public class ViewerDataProcessingServiceTests
         }
 
         public Task<List<MyStreamHistory.Shared.Base.Contracts.Viewers.UniqueViewerCountDto>> GetUniqueViewerCountsAsync(
+            string streamerTwitchUserId,
             IReadOnlyCollection<UniqueViewerCountQueryDto> playthroughs,
             CancellationToken cancellationToken = default)
         {

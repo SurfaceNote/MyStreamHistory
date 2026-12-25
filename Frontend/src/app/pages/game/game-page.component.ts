@@ -16,6 +16,7 @@ import { AnalyticsService } from '../../service/analytics.service';
 import { GameService } from '../../service/game.service';
 import { SeoService } from '../../service/seo.service';
 import { GameLinkSource, gameIdFromSegment, gameSegment, gameSourceFromState } from './game-path';
+import { GamePathPipe } from './game-path.pipe';
 
 export type GameStreamerSort = 'recent' | 'hours';
 
@@ -32,7 +33,7 @@ const MAX_ARTICLES = 3;
 
 @Component({
   selector: 'app-game-page',
-  imports: [LanguageFlagComponent, TranslatePipe, LocalPathPipe, RouterLink, GameArtComponent],
+  imports: [LanguageFlagComponent, TranslatePipe, LocalPathPipe, GamePathPipe, RouterLink, GameArtComponent],
   templateUrl: './game-page.component.html',
   styleUrl: './game-page.component.scss'
 })

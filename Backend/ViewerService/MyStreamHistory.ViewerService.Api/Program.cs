@@ -35,6 +35,7 @@ builder.Services.AddInfrastructure(builder.Configuration)
         configurator.AddConsumer<GetAdminStreamViewerCountsConsumer>();
         configurator.AddConsumer<GetUniqueViewerCountsConsumer>();
         configurator.AddConsumer<GetViewerAppearancesConsumer>();
+        configurator.AddConsumer<GetPlaythroughAudienceConsumer>();
         configurator.AddConsumer<GetTopViewersConsumer>();
         configurator.AddConsumer<GetRankingExclusionsConsumer>();
         configurator.AddConsumer<ChangeRankingExclusionConsumer>();
