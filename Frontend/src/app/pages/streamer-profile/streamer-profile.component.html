@@ -64,6 +64,9 @@
         } @else {
           <p>{{ 'ui.loadingStatistics' | t }}</p>
         }
+        @if (statisticsSince; as since) {
+          <p class="since"><strong><i class="fa-regular fa-calendar" aria-hidden="true"></i>{{ 'stats.since' | t: { date: since } }}</strong> {{ 'stats.sinceHint' | t }}</p>
+        }
       </div>
       @if (canViewCommunity) { <a class="community-link" [routerLink]="'/analytics/community' | localPath" [queryParams]="isOwnProfile ? {} : { channelId: twitchId }"><i class="fa-solid fa-users" aria-hidden="true"></i> {{ 'ui.communityAnalytics' | t }}</a> }
       </div>
@@ -126,6 +129,7 @@
         <div class="owner-intro">
           <h2 id="owner-panel-title">{{ 'owner.waitingTitle' | t }}</h2>
           <p>{{ 'owner.waitingText' | t }}</p>
+          <p class="no-history">{{ 'owner.noHistory' | t }}</p>
         </div>
       }
       <div class="owner-checklist">
@@ -185,6 +189,9 @@
         }
       </div>
     </div>
+    @if (isPartialPeriod) {
+      <p class="partial-period">{{ 'stats.partialPeriod' | t: { date: statisticsSince ?? '' } }}</p>
+    }
     @if (isLoadingStatistics) {
       <p class="state" role="status">{{ 'ui.loadingStatistics' | t }}</p>
     }
@@ -318,6 +325,8 @@
             {{ 'ui.showOlderStreams' | t }}
           </button>
         </div>
+      } @else if (activeSection === "Streams" && recentStreams.length && statisticsSince) {
+        <p class="archive-start">{{ 'stats.archiveStart' | t: { date: statisticsSince } }}</p>
       }
     }
   </section>
@@ -361,7 +370,7 @@
   <section class="collection-panel" [hidden]="activeSection !== 'Overview' && activeSection !== 'Games'">
     <div class="section-heading">
       <div>
-        <span class="eyebrow">{{ 'ui.theCollectionAllTime' | t }}</span>
+        <span class="eyebrow">{{ statisticsSince ? ('stats.collectionSince' | t: { date: statisticsSince }) : ('ui.theCollectionAllTime' | t) }}</span>
         <h2>
           {{ 'ui.gamesLabel' | t }}
           <span class="count">{{ statistics?.categories?.length || 0 }}</span>
@@ -471,7 +480,7 @@
   >
     <div class="section-heading">
       <div>
-        <span class="eyebrow">{{ 'ui.theCommunityAllTime' | t }}</span>
+        <span class="eyebrow">{{ statisticsSince ? ('stats.communitySince' | t: { date: statisticsSince }) : ('ui.theCommunityAllTime' | t) }}</span>
         <h2>{{ 'ui.topViewers' | t }}</h2>
       </div>
       @if (activeSection === "Overview" && topViewers.length > 5) {

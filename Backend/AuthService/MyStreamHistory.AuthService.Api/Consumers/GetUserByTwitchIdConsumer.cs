@@ -43,7 +43,8 @@ public class GetUserByTwitchIdConsumer : IConsumer<GetUserByTwitchIdRequestContr
                     TwitchId = user.TwitchId,
                     Login = user.Login,
                     DisplayName = user.DisplayName,
-                    Avatar = user.Avatar
+                    Avatar = user.Avatar,
+                    StatisticsSince = user.SiteCreatedAt
                 }
             };
 

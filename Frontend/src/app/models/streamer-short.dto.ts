@@ -9,4 +9,6 @@ export interface StreamerShortDTO {
     lastGame?: string;
     /** ISO 639-1 code from Twitch, or "other". */
     lastStreamLanguage?: string;
+    /** First sign-in of the channel: nothing earlier is recorded. Only in the single profile response. */
+    statisticsSince?: string;
 }

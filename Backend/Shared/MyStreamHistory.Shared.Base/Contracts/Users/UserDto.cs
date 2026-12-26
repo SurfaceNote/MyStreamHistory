@@ -22,4 +22,8 @@ public class UserDto
 
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? LastStreamLanguage { get; set; }
+
+    /// <summary>First sign-in of the channel (UTC). Nothing earlier is recorded. Set only for a single profile.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? StatisticsSince { get; set; }
 }

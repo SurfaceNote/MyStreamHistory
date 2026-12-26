@@ -60,6 +60,11 @@ h1 .live-badge { margin-left: 6px; font-size: 12px; letter-spacing: .8px; vertic
   b { color: #f4f6fb; font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
   p { color: var(--muted); font-size: 13px; }
 }
+.lifetime .since { max-width: 560px; margin-top: 12px; color: #a8b4c8; line-height: 1.5;
+  strong { color: #e3e9fb; font-weight: 600; }
+  i { margin-right: 7px; }
+  strong::after { content: ' ·'; color: #8c99b0; font-weight: 400; }
+}
 .community-link { display: inline-flex; align-items: center; gap: 8px; width: fit-content; padding: 9px 14px; border: 1px solid #9caeff38; border-radius: 10px; background: #151f36cc; color: #d5e0f7; font-size: 13px; font-weight: 550; white-space: nowrap;
   i { color: var(--accent); }
   &:hover { border-color: #9caeff80; color: white; }
@@ -81,6 +86,7 @@ h1 .live-badge { margin-left: 6px; font-size: 12px; letter-spacing: .8px; vertic
   h3 { margin: 0; font-size: 14px; color: #c9d4ea; }
   p { margin: 0; color: #b7c3da; font-size: 14px; line-height: 1.5; }
 }
+.owner-panel .no-history { margin-top: 12px; padding: 10px 12px; border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0; background: #ffffff0a; color: #e3e9fb; }
 .owner-checklist { min-width: 0;
   .checklist-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; }
@@ -176,6 +182,8 @@ h1 .live-badge { margin-left: 6px; font-size: 12px; letter-spacing: .8px; vertic
 .stream-game-item { display: block; flex: 0 0 96px; --game-art-width: 96px;
   app-game-art { border-radius: 10px; background: #0b1220; box-shadow: 0 6px 14px #0005, 0 0 0 1px #ffffff10; }
 }
+.partial-period { margin: -4px 0 14px; color: #b7c3da; font-size: 13px; }
+.archive-start { margin-top: 20px; color: var(--muted); font-size: 13px; line-height: 1.5; text-align: center; }
 .archive-more { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 20px; }
 .secondary-button { border: 1px solid #9caeff60; border-radius: 12px; padding: 10px 20px; background: #151b24d9; color: #eef1f8; font-size: 14px; font-weight: 600; &:hover:not([disabled]) { border-color: #6282bd; background: #1b2638; } &[disabled] { opacity: .6; cursor: progress; } }
 

@@ -629,6 +629,19 @@ export class StreamerProfileComponent
     ];
   }
 
+  /** Date recording began, as shown to the visitor; null for older API responses. */
+  get statisticsSince(): string | null {
+    const since = this.streamerShortDTO?.statisticsSince;
+    return since ? this.locale.startDate(since) : null;
+  }
+
+  /** The selected period reaches back to before the channel was recorded. */
+  get isPartialPeriod(): boolean {
+    const since = this.streamerShortDTO?.statisticsSince;
+    const from = this.statistics?.dashboard?.from;
+    return !this.isLoadingStatistics && !!since && !!from && new Date(since) > new Date(from);
+  }
+
   get activityDays(): Array<{ date: string; label: string; hours: number }> {
     return (this.statistics?.dashboard?.streamedHoursByDay ?? []).slice(-35).map(point => ({
       date: point.date,

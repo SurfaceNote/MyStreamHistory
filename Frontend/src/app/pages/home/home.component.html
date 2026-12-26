@@ -12,6 +12,7 @@
           <a class="secondary-button" [routerLink]="(['/profile', id]) | localPath" (click)="trackExample('button')">{{ 'home.seeExample' | t }}</a>
         }
       </div>
+      @if (authReady && !isLoggedIn) { <p class="intro-note recording-note">{{ 'home.recordingNote' | t }}</p> }
       <p class="intro-note">{{ 'ui.freeForever' | t }}</p>
     </div>
 

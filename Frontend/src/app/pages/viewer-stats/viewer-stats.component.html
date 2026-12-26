@@ -117,6 +117,9 @@
           <span>{{ 'ui.lastView' | t }}</span>
           <strong>{{ stats.lastWatchedAt ? formatDate(stats.lastWatchedAt) : formatDate(stats.lastUpdatedAt) }}</strong>
         </div>
+        @if (streamer.statisticsSince; as since) {
+          <p class="since">{{ 'viewer.since' | t: { date: locale.startDate(since) } }}</p>
+        }
       </section>
 
       @if (stats.favoriteCategories.length > 0) {

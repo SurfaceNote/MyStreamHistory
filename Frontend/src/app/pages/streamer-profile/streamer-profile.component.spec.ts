@@ -339,6 +339,7 @@ describe('StreamerProfileComponent', () => {
     const panel: HTMLElement | null = fixture.nativeElement.querySelector('.owner-panel');
     expect(component.isOwnProfile).toBeTrue();
     expect(panel!.textContent).toContain('Recording starts with your next stream');
+    expect(panel!.textContent).toContain('Your past streams will not appear here');
     expect(panel!.textContent).not.toContain('Broadcast tracking');
     expect(panel!.textContent).not.toContain('overlay');
     expect(panel!.querySelectorAll('.owner-checklist li').length).toBe(2);
@@ -383,6 +384,37 @@ describe('StreamerProfileComponent', () => {
     component.dismissSuggestion({ twitchCategoryId: 'game' } as any);
     expect(gtag).toHaveBeenCalledWith('event', 'playthrough_suggestion_dismiss', {});
     localStorage.removeItem('msh.playthroughSuggestions.dismissed');
+  });
+
+  it('states when recording began and that nothing earlier exists', () => {
+    component.streamerShortDTO = { twitchId: 1, displayName: 'Example', avatar: '', statisticsSince: '2026-09-10T12:00:00Z' };
+    component.selectSection('Streams');
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('.lifetime .since')!.textContent).toContain('Statistics since Sep 10, 2026');
+    expect(page.querySelector('.lifetime .since')!.textContent).toContain('There is no earlier data');
+    expect(page.querySelector('.archive-start')!.textContent).toContain('Recording began on Sep 10, 2026');
+    expect(page.querySelector('.collection-panel .eyebrow')!.textContent).toBe('THE COLLECTION · SINCE Sep 10, 2026');
+    // Older pages are still available, so the list is not the full archive yet.
+    component.hasOlderStreams = true;
+    fixture.detectChanges();
+    expect(page.querySelector('.archive-start')).toBeNull();
+  });
+
+  it('marks a period that starts before recording began', () => {
+    component.streamerShortDTO = { twitchId: 1, displayName: 'Example', avatar: '', statisticsSince: '2026-09-10T12:00:00Z' };
+    component.statistics = { ...statistics, dashboard: { from: '2026-09-01T00:00:00Z', topCategories: [], streamedHoursByDay: [] } };
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.partial-period').textContent).toContain('Sep 10, 2026');
+    component.statistics = { ...statistics, dashboard: { from: '2026-09-20T00:00:00Z', topCategories: [], streamedHoursByDay: [] } };
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.partial-period')).toBeNull();
+  });
+
+  it('keeps the all-time labels when the API does not report the date', () => {
+    expect(fixture.nativeElement.querySelector('.lifetime .since')).toBeNull();
+    expect(component.isPartialPeriod).toBeFalse();
+    expect(fixture.nativeElement.querySelector('.collection-panel .eyebrow').textContent).toBe('THE COLLECTION · ALL TIME');
   });
 
   it('does not show the owner panel or request the status on other channels', () => {

@@ -26,7 +26,8 @@ public class GetUserByTwitchIdQueryHandler(ITransportBus bus) : IRequestHandler<
                 TwitchId = user.TwitchId,
                 Login = user.Login,
                 DisplayName = user.DisplayName,
-                Avatar = user.Avatar
+                Avatar = user.Avatar,
+                StatisticsSince = user.StatisticsSince
             };
         }
 
