@@ -4,7 +4,7 @@
   <article *ngIf="article as item">
     <a class="back" [routerLink]="(type === 'news' ? '/news' : '/reviews') | localPath">← {{ type === 'news' ? ('ui.news' | t) : ('ui.reviews' | t) }}</a>
     <header>
-      <p class="category">{{ type === 'news' ? ('ui.newsLabel' | t) : ('ui.review' | t) }} · {{ item.publishedAt | date: 'longDate' : 'UTC' : locale.locale() }}</p>
+      <p class="category">{{ type === 'news' ? ('ui.newsLabel' | t) : ('ui.review' | t) }} · {{ locale.unbroken((item.publishedAt | date: 'longDate' : 'UTC' : locale.locale()) ?? '') }}</p>
       <h1>{{ item.title }}</h1>
     </header>
     <img class="cover" *ngIf="item.coverId" [src]="item.coverUrl || content.mediaUrl(item.coverId)" [alt]="item.title" />

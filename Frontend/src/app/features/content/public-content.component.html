@@ -10,7 +10,7 @@
     <a *ngFor="let article of articles" class="article-card" [routerLink]="(['/', type === 'news' ? 'news' : 'reviews', article.slug]) | localPath">
       <img *ngIf="article.coverId" [src]="article.coverUrl || content.mediaUrl(article.coverId)" [alt]="article.title" loading="lazy" />
       <div *ngIf="!article.coverId" class="cover-placeholder" aria-hidden="true">{{ type === 'news' ? ('ui.onTheRadar' | t) : ('ui.aCloserLook' | t) }}</div><div class="card-copy">
-        <span class="card-meta">{{ type === 'news' ? ('ui.newsLabel' | t) : ('ui.review' | t) }} · {{ article.publishedAt | date: 'mediumDate' : 'UTC' : locale.locale() }}</span>
+        <span class="card-meta">{{ type === 'news' ? ('ui.newsLabel' | t) : ('ui.review' | t) }} · {{ locale.unbroken((article.publishedAt | date: 'mediumDate' : 'UTC' : locale.locale()) ?? '') }}</span>
         <h2>{{ article.title }}</h2>
         <p *ngIf="type === 'review' && article.summary">{{ article.summary }}</p>
         <span class="read-more">{{ 'ui.readArticle' | t }}</span>

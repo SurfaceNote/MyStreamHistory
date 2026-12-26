@@ -3,9 +3,9 @@ import { mergeApplicationConfig, ApplicationConfig } from '@angular/core';
 import { provideServerRendering } from '@angular/platform-server';
 import { appConfig } from './app.config';
 import { API_BASE } from './core/api/api-base';
+import { apiBase } from './core/api/server-api-base';
 import { environment } from '../environments/environment';
 
-const apiBase = process.env['API_BASE_URL'] || process.env['CONTENT_API_URL'] || environment.api_url;
 const serverConfig: ApplicationConfig = {
   providers: [
     provideServerRendering(),

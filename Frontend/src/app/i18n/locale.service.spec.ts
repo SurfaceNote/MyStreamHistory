@@ -108,6 +108,11 @@ describe('Localization', () => {
     }
   });
 
+  it('keeps dates on one line', () => {
+    navigate('/ru/profile/1');
+    expect(locale.startDate('2026-11-27T12:00:00Z', { day: 'numeric', month: 'long', year: 'numeric' })).toBe('27\u00a0ноября\u00a02026\u00a0г.');
+  });
+
   it('never rounds a short time down to zero', () => {
     const locale = TestBed.inject(LocaleService);
     expect(locale.duration(0)).toBe('0m');

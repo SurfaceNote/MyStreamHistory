@@ -434,9 +434,9 @@ export class StreamerProfileComponent
   private formatShelfDate(value: string): string {
     const date = new Date(value);
     const sameYear = date.getUTCFullYear() === new Date().getUTCFullYear();
-    return date.toLocaleDateString(this.locale.locale(), sameYear
+    return this.locale.unbroken(date.toLocaleDateString(this.locale.locale(), sameYear
       ? { timeZone: 'UTC', month: 'short', day: 'numeric' }
-      : { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+      : { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }));
   }
 
   ownerPlaythrough(game: PlaythroughStatistics): Playthrough | undefined {
@@ -704,7 +704,8 @@ export class StreamerProfileComponent
         this.seo.update({
           title: this.locale.t('seo.profileTitle', { name: data.displayName }),
           description: this.locale.t('seo.profileDescription', { name: data.displayName }),
-          image: data.avatar,
+          // The numbers change with every stream, so the address of the image changes daily.
+          preview: { path: `/profile/${data.twitchId}`, version: new Date().toISOString().slice(0, 10) },
           type: 'profile',
         });
       },
@@ -928,10 +929,10 @@ export class StreamerProfileComponent
   }
 
   formatSeriesDate(dateString: string): string {
-    return new Date(dateString).toLocaleDateString(this.locale.locale(), {
+    return this.locale.unbroken(new Date(dateString).toLocaleDateString(this.locale.locale(), {
       timeZone: 'UTC', month: 'short',
       day: 'numeric',
-    });
+    }));
   }
 
   private scheduleDashboardRender(): void {

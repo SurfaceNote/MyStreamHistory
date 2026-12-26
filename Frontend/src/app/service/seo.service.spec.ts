@@ -33,6 +33,21 @@ describe('Localized SEO', () => {
     seo.update({ title: 'Private', description: '', noIndex: true });
     expect(document.querySelectorAll('link[hreflang]').length).toBe(0);
   });
+  it('uses a generated preview image in the language of the page', () => {
+    const tag = (selector: string) => document.querySelector(selector)?.getAttribute('content');
+    router.url = '/cs/profile/123'; router.events.next(new NavigationStart(2, router.url));
+    seo.update({ title: 'Statistiky', description: '', preview: { path: '/profile/123', version: '2026-12-26' } });
+    expect(tag('meta[property="og:image"]')).toBe('https://mystreamhistory.com/og/cs/profile/123?v=2026-12-26');
+    expect(tag('meta[name="twitter:image"]')).toBe('https://mystreamhistory.com/og/cs/profile/123?v=2026-12-26');
+    expect(tag('meta[name="twitter:card"]')).toBe('summary_large_image');
+    expect(tag('meta[property="og:image:width"]')).toBe('1200');
+    seo.update({ title: 'Prohlížeč', description: '', image: 'https://static-cdn.jtvnw.net/a.png' });
+    expect(tag('meta[property="og:image"]')).toBe('https://static-cdn.jtvnw.net/a.png');
+    expect(tag('meta[name="twitter:card"]')).toBe('summary');
+    expect(tag('meta[property="og:image:width"]')).toBeUndefined();
+    seo.update({ title: 'Novinky', description: '' });
+    expect(tag('meta[property="og:image"]')).toBe('https://mystreamhistory.com/og/cs');
+  });
   it('does not invent alternatives for an independent article', () => {
     seo.update({ title: 'Independent', description: '' });
     expect(document.querySelectorAll('link[hreflang]').length).toBe(0);

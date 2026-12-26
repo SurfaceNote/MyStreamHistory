@@ -21,7 +21,7 @@ import { AnalyticsService } from '../../service/analytics.service';
 
 const SEARCH_TRACK_DELAY_MS = 1500;
 /** Channels tried, most recently active first, until one has enough history to serve as the example. */
-const EXAMPLE_CANDIDATES = 4;
+const EXAMPLE_CANDIDATES = 12;
 const EXAMPLE_ITEMS = 3;
 const EXAMPLE_MIN_STREAMS = 5;
 

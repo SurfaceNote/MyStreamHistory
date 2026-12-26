@@ -107,7 +107,7 @@ describe('Game page', () => {
       .toEqual(['/profile/1/game/22197-colin-mcrae-dirt-2', '/profile/2/game/22197-colin-mcrae-dirt-2']);
     expect(element.querySelector('.status[data-status="Completed"]')).not.toBeNull();
     expect(seo.at(-1)!.noIndex).toBeFalse();
-    expect(seo.at(-1)!.image).toBe('https://box/288x384.jpg');
+    expect(seo.at(-1)!.preview!.path).toBe('/game/22197');
   });
 
   it('shows a game nobody has streamed with its articles instead of empty statistics', () => {

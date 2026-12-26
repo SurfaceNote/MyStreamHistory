@@ -40,6 +40,10 @@
               ]
             },
             "scripts": [],
+            "externalDependencies": [
+              "satori",
+              "@resvg/resvg-js"
+            ],
             "server": "src/main.server.ts",
             "prerender": false,
             "ssr": {

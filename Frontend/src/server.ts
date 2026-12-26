@@ -11,6 +11,9 @@ import { localizedPath } from './app/i18n/languages';
 import { SSR_TRACE } from './app/core/api/ssr-trace';
 import { apiRoute, authorizedMetrics, pageRoute, SsrMetrics } from './ssr-observability';
 import { randomUUID } from 'node:crypto';
+import { previewImages } from './preview/preview-image';
+import { PREVIEW_PREFIX } from './app/service/preview-path';
+import { apiBase } from './app/core/api/server-api-base';
 
 const serverDistFolder = dirname(fileURLToPath(import.meta.url));
 const browserDistFolder = resolve(serverDistFolder, '../browser');
@@ -24,6 +27,7 @@ app.get('/internal/metrics', (req, res) => {
   return res.type('text/plain; version=0.0.4').send(metrics.text());
 });
 app.use(express.static(browserDistFolder, { maxAge: '1y', index: false }));
+app.use(PREVIEW_PREFIX, previewImages(apiBase, browserDistFolder));
 app.get('*', (req, res, next) => {
   // Only the bare entry point negotiates language. Every content URL remains stable.
   if (req.path === '/') {

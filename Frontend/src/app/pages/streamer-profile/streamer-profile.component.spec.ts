@@ -391,10 +391,10 @@ describe('StreamerProfileComponent', () => {
     component.selectSection('Streams');
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
-    expect(page.querySelector('.lifetime .since')!.textContent).toContain('Statistics since Sep 10, 2026');
+    expect(page.querySelector('.lifetime .since')!.textContent).toContain('Statistics since Sep\u00a010,\u00a02026');
     expect(page.querySelector('.lifetime .since')!.textContent).toContain('There is no earlier data');
-    expect(page.querySelector('.archive-start')!.textContent).toContain('Recording began on Sep 10, 2026');
-    expect(page.querySelector('.collection-panel .eyebrow')!.textContent).toBe('THE COLLECTION · SINCE Sep 10, 2026');
+    expect(page.querySelector('.archive-start')!.textContent).toContain('Recording began on Sep\u00a010,\u00a02026');
+    expect(page.querySelector('.collection-panel .eyebrow')!.textContent).toBe('THE COLLECTION · SINCE Sep\u00a010,\u00a02026');
     // Older pages are still available, so the list is not the full archive yet.
     component.hasOlderStreams = true;
     fixture.detectChanges();
@@ -405,7 +405,7 @@ describe('StreamerProfileComponent', () => {
     component.streamerShortDTO = { twitchId: 1, displayName: 'Example', avatar: '', statisticsSince: '2026-09-10T12:00:00Z' };
     component.statistics = { ...statistics, dashboard: { from: '2026-09-01T00:00:00Z', topCategories: [], streamedHoursByDay: [] } };
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.partial-period').textContent).toContain('Sep 10, 2026');
+    expect(fixture.nativeElement.querySelector('.partial-period').textContent).toContain('Sep\u00a010,\u00a02026');
     component.statistics = { ...statistics, dashboard: { from: '2026-09-20T00:00:00Z', topCategories: [], streamedHoursByDay: [] } };
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.partial-period')).toBeNull();

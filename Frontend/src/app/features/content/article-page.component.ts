@@ -51,7 +51,7 @@ export class ArticlePageComponent implements OnInit {
         this.locale.alternatives.set(alternatives);
         this.seo.update({ title: article.seoTitle || article.title, description: article.seoDescription || article.summary,
           image: article.coverUrl || (article.coverId ? this.content.mediaUrl(article.coverId) : undefined),
-          type: 'article', alternatives });
+          wideImage: true, type: 'article', alternatives });
       },
       error: error => {
         this.status.fail(error); this.loading = false; this.missing = true;

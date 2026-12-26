@@ -191,7 +191,7 @@ export class StreamDetailComponent implements OnInit, OnDestroy {
         this.seo.update({
           title: this.locale.t('seo.streamTitle', { date: this.formatDateShort(data.startedAt), name: data.streamerDisplayName }),
           description: this.locale.t('seo.streamDescription', { name: data.streamerDisplayName }),
-          image: data.streamerAvatarUrl || undefined,
+          preview: { path: `/stream/${data.id}`, version: data.isLive ? 'live' : 'ended' },
           type: 'article'
         });
         this.isLoading = false;
@@ -327,11 +327,11 @@ export class StreamDetailComponent implements OnInit, OnDestroy {
 
   formatDateShort(date: Date): string {
     const d = new Date(date);
-    return d.toLocaleDateString(this.locale.locale(), {
+    return this.locale.unbroken(d.toLocaleDateString(this.locale.locale(), {
       timeZone: 'UTC', month: 'short',
       day: 'numeric',
       year: 'numeric'
-    });
+    }));
   }
 
   formatTotalMinutes(startedAt: Date, endedAt?: Date | null): number {

@@ -145,7 +145,7 @@ export class GamePageComponent implements OnInit, OnDestroy {
           streamers: this.locale.plural('streamerCount', summary.channelsCount)
         })
         : this.locale.t('game.notFound'),
-      image: this.boxArt(summary.boxArtUrl),
+      preview: { path: `/game/${summary.twitchId}`, version: `${summary.streamsCount}-${summary.completedCount}` },
       noIndex: !summary.isGame || game.streamers.length < MIN_INDEXED_STREAMERS
     });
   }
@@ -198,13 +198,9 @@ export class GamePageComponent implements OnInit, OnDestroy {
   }
 
   date(value: string): string {
-    return new Date(value).toLocaleDateString(this.locale.locale(), {
+    return this.locale.unbroken(new Date(value).toLocaleDateString(this.locale.locale(), {
       timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric'
-    });
-  }
-
-  boxArt(url: string): string {
-    return url.replace(/\{width\}/g, '288').replace(/\{height\}/g, '384');
+    }));
   }
 
   initials(name: string): string {

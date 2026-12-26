@@ -6,7 +6,8 @@ import es from '@angular/common/locales/es';
 import { Injectable, InjectionToken, PLATFORM_ID, inject, signal, computed, afterNextRender } from '@angular/core';
 import { NavigationStart, NavigationEnd, Router, UrlTree } from '@angular/router';
 import { LANGUAGES, Language, isLanguage, languageFromUrl, localizedPath, isPublicPath, isServicePath, unlocalizedPath } from './languages';
-import { DICTIONARIES, TranslationKey } from './translations';
+import { LocaleText } from './locale-text';
+import { TranslationKey } from './translations';
 import { LANGUAGE_PREFERENCE_KEY, browserLanguages, languageCookie } from './language-preference';
 [ru, cs, de, es].forEach(data => registerLocaleData(data));
 export interface LanguageAlternative { language: Language; path: string; }
@@ -16,13 +17,13 @@ export type LocalizedMessage = TranslationKey | '' | {
   params?: Record<string, string | number> | (() => Record<string, string | number>);
 };
 @Injectable({ providedIn: 'root' })
-export class LocaleService {
+export class LocaleService extends LocaleText {
   private readonly document = inject(DOCUMENT);
   private readonly browser = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly router = inject(Router);
   private readonly languageOverride = inject(UI_LANGUAGE, { optional: true });
-  readonly language = signal<Language>('en');
-  readonly locale = computed(() => LANGUAGES.find(item => item.code === this.language())!.locale);
+  override readonly language = signal<Language>('en');
+  override readonly locale = computed(() => LANGUAGES.find(item => item.code === this.language())!.locale);
   readonly alternatives = signal<LanguageAlternative[] | null>(null);
   readonly languages = LANGUAGES;
   private readonly currentUrl = signal('/');
@@ -34,6 +35,7 @@ export class LocaleService {
   /** UTC on the server and in the first browser render, then the visitor's own zone. */
   private readonly timeZone = signal('UTC');
   constructor() {
+    super();
     const location = this.document.location;
     this.setUrl((location?.pathname || '/') + (location?.search || '') + (location?.hash || ''));
     afterNextRender(() => {
@@ -142,21 +144,14 @@ export class LocaleService {
     if (!/^\/(news|reviews)\/[^/?#]+/.test(unlocalizedPath(this.currentUrl()))) return true;
     return !!this.alternatives()?.some(item => item.language === language);
   }
-  t(key: TranslationKey, params: Record<string, string | number> = {}, language = this.language()): string {
-    const value = DICTIONARIES[language][key];
-    return value.replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? '{' + name + '}'));
-  }
   message(message: LocalizedMessage): string {
     if (!message) return '';
     return typeof message === 'string' ? this.t(message)
       : this.t(message.key, typeof message.params === 'function' ? message.params() : message.params);
   }
-  number(value: number, maximumFractionDigits = 1): string {
-    return new Intl.NumberFormat(this.locale(), { maximumFractionDigits }).format(value);
-  }
   /** Date a stream started, in the same zone as `startTime`. */
   startDate(value: string | Date, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }): string {
-    return new Date(value).toLocaleDateString(this.locale(), { ...options, timeZone: this.timeZone() });
+    return this.unbroken(new Date(value).toLocaleDateString(this.locale(), { ...options, timeZone: this.timeZone() }));
   }
   /** Short date for tight places: the year is shown only when it is not the current one. */
   startDay(value: string | Date): string {
@@ -169,27 +164,5 @@ export class LocaleService {
     return new Date(value).toLocaleTimeString(this.locale(), {
       hour: '2-digit', minute: '2-digit', timeZone: zone, ...(zone === 'UTC' ? { timeZoneName: 'short' } : {})
     });
-  }
-  duration(minutes: number): string {
-    if (minutes > 0 && minutes < 1) return this.t('duration.lessThanMinute');
-    const total = Math.max(0, Math.floor(minutes));
-    const hours = Math.floor(total / 60);
-    return hours ? this.t('duration.hoursMinutes', { hours: this.number(hours, 0), minutes: this.number(total % 60, 0) })
-      : this.t('duration.minutes', { minutes: this.number(total, 0) });
-  }
-  /** Whole hours for long totals, but never "0 h" for someone who was there for some minutes. */
-  roughDuration(minutes: number): string {
-    return minutes >= 60 ? this.number(Math.floor(minutes / 60), 0) + ' ' + this.t('unit.hours') : this.duration(minutes);
-  }
-  countLabel(noun: 'streams' | 'games' | 'hours' | 'chatAccounts' | 'uniqueChatAccounts' | 'uniqueViewers' | 'minutes', count: number): string {
-    const category = new Intl.PluralRules(this.locale()).select(count);
-    const dictionary = DICTIONARIES[this.language()];
-    return dictionary[('noun.' + noun + '.' + category) as TranslationKey] || dictionary[('noun.' + noun + '.other') as TranslationKey];
-  }
-  plural(key: 'streamerCount' | 'dayCount' | 'broadcastDayCount' | 'broadcastCount' | 'recapComparison' | 'streakCount' | 'missedCount' | 'onStreamsCount' | 'breakDays', count: number): string {
-    const category = new Intl.PluralRules(this.locale()).select(count);
-    const forms = DICTIONARIES[this.language()];
-    const form = (key + '.' + category) as TranslationKey;
-    return (forms[form] || forms[(key + '.other') as TranslationKey]).replace('{count}', this.number(count, 0));
   }
 }

@@ -6,11 +6,17 @@ import { DOCUMENT } from '@angular/common';
 import { inject, Injectable } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { environment } from '../../environments/environment';
+import { PREVIEW_HEIGHT, PREVIEW_WIDTH, PreviewData, previewPath } from './preview-path';
 
 export interface SeoData {
   title: string;
   description: string;
+  /** The page's own picture, used as is. */
   image?: string;
+  /** The picture is wide enough to be shown above the text of a preview, not as a thumbnail. */
+  wideImage?: boolean;
+  /** Generated image with the page's numbers; without it and `image` the site's own card is used. */
+  preview?: PreviewData;
   noIndex?: boolean;
   type?: 'website' | 'profile' | 'article';
   alternatives?: LanguageAlternative[];
@@ -32,7 +38,8 @@ export class SeoService {
   update(data: SeoData): void {
     if (this.status.failed()) data = { ...data, noIndex: true };
     const url = this.canonicalUrl();
-    const image = this.absoluteUrl(data.image || '/logo.png');
+    const generated = !data.image;
+    const image = this.absoluteUrl(data.image || previewPath(data.preview ?? { path: '/' }, this.locale.language()));
 
     this.titleService.setTitle(data.title);
     this.meta.updateTag({ name: 'description', content: data.description });
@@ -44,9 +51,16 @@ export class SeoService {
     this.meta.updateTag({ property: 'og:description', content: data.description });
     this.meta.updateTag({ property: 'og:url', content: url });
     this.meta.updateTag({ property: 'og:image', content: image });
+    if (generated) {
+      this.meta.updateTag({ property: 'og:image:width', content: String(PREVIEW_WIDTH) });
+      this.meta.updateTag({ property: 'og:image:height', content: String(PREVIEW_HEIGHT) });
+    } else {
+      this.meta.removeTag("property='og:image:width'");
+      this.meta.removeTag("property='og:image:height'");
+    }
     this.meta.updateTag({ property: 'og:image:alt', content: this.locale.t('preview.alt', { title: data.title }) });
 
-    this.meta.updateTag({ name: 'twitter:card', content: 'summary' });
+    this.meta.updateTag({ name: 'twitter:card', content: generated || data.wideImage ? 'summary_large_image' : 'summary' });
     this.meta.updateTag({ name: 'twitter:title', content: data.title });
     this.meta.updateTag({ name: 'twitter:description', content: data.description });
     this.meta.updateTag({ name: 'twitter:image', content: image });

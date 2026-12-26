@@ -72,8 +72,8 @@ describe('Home streamer directory', () => {
     const facts = (id: number) => element.querySelector(`.streamer-row[href="/profile/${id}"] .stream-facts`)?.textContent?.trim();
     expect(names()).toEqual(['Dave', 'Carol', 'Bob', 'Alice']);
     expect(element.querySelector('.streamer-row[href="/profile/3"] .last-game')?.textContent).toBe('Black Book');
-    expect(facts(3)).toBe('Dec 20, 2026');
-    expect(facts(2)).toBe('Dec 1, 2026');
+    expect(facts(3)).toBe('Dec\u00a020,\u00a02026');
+    expect(facts(2)).toBe('Dec\u00a01,\u00a02026');
     expect(facts(4)).toBeUndefined();
     expect(facts(1)).toBeUndefined();
     const flag = (id: number) => element.querySelector<HTMLImageElement>(`.streamer-row[href="/profile/${id}"] app-language-flag img`)?.alt;
@@ -87,6 +87,8 @@ describe('Home streamer directory', () => {
   it('shows a real profile with enough history as the example', fakeAsync(() => {
     const directory = [
       { twitchId: 1, displayName: 'Fresh', avatar: '', isLive: true },
+      // Several new channels in a row must not hide the example.
+      ...[11, 12, 13, 14, 15, 16, 17].map(twitchId => ({ twitchId, displayName: 'New ' + twitchId, avatar: '', isLive: false, lastStreamAt: '2026-12-22T10:00:00Z' })),
       { twitchId: 2, displayName: 'Broken', avatar: '', isLive: false, lastStreamAt: '2026-12-21T10:00:00Z' },
       { twitchId: 3, displayName: 'Rich', avatar: '', isLive: false, lastStreamAt: '2026-12-20T10:00:00Z' }
     ];

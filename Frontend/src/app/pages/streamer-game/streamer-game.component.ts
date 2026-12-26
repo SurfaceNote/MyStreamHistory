@@ -177,7 +177,11 @@ export class StreamerGameComponent implements OnInit, OnDestroy {
     this.seo.update({
       title: this.locale.t('streamerGame.title', params) + ' — MyStreamHistory',
       description: (this.history ? this.historySummary(this.history).replace(/\.$/, '') + '. ' : '') + this.locale.t('seo.streamerGameDescription', params),
-      image: summary.boxArtUrl.replace('{width}', '288').replace('{height}', '384'),
+      preview: {
+        path: `/profile/${this.streamerId}/game/${summary.twitchId}`,
+        playthrough: this.playthrough?.id ?? 'none',
+        version: `${this.playthrough?.status ?? 'none'}-${this.history?.streams.length ?? 0}`
+      },
       // One streamer's list of streams is too thin for a search result; the profile and the game page are indexed.
       noIndex: true
     });
