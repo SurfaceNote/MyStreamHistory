@@ -330,42 +330,16 @@
       }
     }
   </section>
-  @if ((activeSection === "Overview" || activeSection === "Games") && (playthroughSuggestions.length || shelfMessage)) {
-    <section class="shelf-suggestions" [attr.aria-labelledby]="playthroughSuggestions.length ? 'shelf-suggestions-title' : null">
-      @if (shelfMessage; as message) {
-        <p class="shelf-message" [class.error]="message.error" role="status">
-          {{ message.key | t: (message.params ?? {}) }}
-          <button type="button" class="text-button" (click)="shelfMessage = null" [attr.aria-label]="'owner.hide' | t">✕</button>
-        </p>
-      }
-      @if (playthroughSuggestions.length) {
-        <div class="suggestions-head">
-          <div>
-            <h2 id="shelf-suggestions-title">{{ 'suggest.title' | t }}</h2>
-            <p>{{ 'suggest.text' | t }}</p>
-          </div>
-        </div>
-        <ul class="suggestion-list">
-          @for (game of playthroughSuggestions; track game.twitchCategoryId) {
-            <li class="suggestion">
-              <app-game-art [src]="game.boxArtUrl" />
-              <div class="suggestion-copy">
-                <strong>{{ game.name }}</strong>
-                <span>{{ locale.plural('onStreamsCount', game.streamsCount ?? game.streamCategories.length) }}</span>
-                <div class="suggestion-actions">
-                  <button type="button" class="suggestion-add" [disabled]="savingId !== null" (click)="addSuggestedPlaythrough(game, 'Playing')">
-                    {{ savingId === game.twitchCategoryId ? ('suggest.adding' | t) : ('suggest.addPlaying' | t) }}
-                  </button>
-                  <button type="button" class="suggestion-secondary" [disabled]="savingId !== null" (click)="addSuggestedPlaythrough(game, 'Completed')">{{ 'suggest.addCompleted' | t }}</button>
-                  <button type="button" class="suggestion-secondary" [disabled]="savingId !== null" (click)="addSuggestedPlaythrough(game, 'Dropped')">{{ 'suggest.addDropped' | t }}</button>
-                  <button type="button" class="suggestion-dismiss" (click)="dismissSuggestion(game)" [attr.aria-label]="'suggest.dismissNamed' | t: { game: game.name }" [title]="'suggest.dismiss' | t">✕</button>
-                </div>
-              </div>
-            </li>
-          }
-        </ul>
-      }
-    </section>
+  @if ((activeSection === "Overview" || activeSection === "Games") && shelfMessage) {
+    <p class="shelf-message" [class.error]="shelfMessage.error" role="status">
+      {{ shelfMessage.key | t: (shelfMessage.params ?? {}) }}
+      <button type="button" class="text-button" (click)="shelfMessage = null" [attr.aria-label]="'owner.hide' | t">✕</button>
+    </p>
+  }
+  @if (isOwnProfile && ownerPlaythroughs) {
+    <!-- Hidden rather than removed on other tabs, so a skipped game stays skipped. -->
+    <app-playthrough-suggestions class="shelf-suggestions" [hidden]="activeSection !== 'Overview' && activeSection !== 'Games'"
+      [games]="ownerPlaythroughs.availableGames" (added)="refreshShelf()" />
   }
   <section class="collection-panel" [hidden]="activeSection !== 'Overview' && activeSection !== 'Games'">
     <div class="section-heading">

@@ -93,5 +93,26 @@ public class SettingsController(IMediator mediator) : ApiControllerBase
         await mediator.Send(new DeletePlaythroughCommand(TwitchUserId, playthroughId));
         return this.Success();
     }
+
+    /// <summary>The game is not suggested for the shelf again until 30 days have passed and it was streamed anew.</summary>
+    [HttpPut("playthroughs/suggestions/{twitchCategoryId:guid}/skip")]
+    [ProducesResponseType(typeof(ApiResultContainer), 200)]
+    [ProducesResponseType(typeof(ApiResultContainer), 401)]
+    [ProducesResponseType(typeof(ApiResultContainer), 500)]
+    public async Task<ActionResult<ApiResultContainer>> SkipPlaythroughSuggestion([FromRoute] Guid twitchCategoryId)
+    {
+        await mediator.Send(new SkipPlaythroughSuggestionCommand(TwitchUserId, twitchCategoryId, Skipped: true));
+        return this.Success();
+    }
+
+    [HttpDelete("playthroughs/suggestions/{twitchCategoryId:guid}/skip")]
+    [ProducesResponseType(typeof(ApiResultContainer), 200)]
+    [ProducesResponseType(typeof(ApiResultContainer), 401)]
+    [ProducesResponseType(typeof(ApiResultContainer), 500)]
+    public async Task<ActionResult<ApiResultContainer>> RestorePlaythroughSuggestion([FromRoute] Guid twitchCategoryId)
+    {
+        await mediator.Send(new SkipPlaythroughSuggestionCommand(TwitchUserId, twitchCategoryId, Skipped: false));
+        return this.Success();
+    }
 }
 

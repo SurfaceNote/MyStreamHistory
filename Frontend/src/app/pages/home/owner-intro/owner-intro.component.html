@@ -1,0 +1,207 @@
+<section class="intro" [class.wide]="!hasPanel()" aria-labelledby="page-title" [attr.aria-busy]="state() === 'loading'">
+  <div class="intro-text">
+    <div class="me-head">
+      <span class="avatar-wrap me-avatar" aria-hidden="true">
+        {{ name().charAt(0).toUpperCase() }}
+        @if (streamer()?.avatar; as avatar) { <img [src]="avatar" alt="" (error)="$any($event.target).hidden = true"> }
+      </span>
+      <h1 id="page-title">{{ (state() === 'new' ? 'mine.connected' : 'mine.welcome') | t }}<br><span>{{ name() }}</span></h1>
+    </div>
+
+    @switch (state()) {
+      @case ('loading') { <div class="last last-loading" aria-hidden="true"></div> }
+      @case ('recent') {
+        @if (last(); as l) {
+          <div class="last">
+            <div class="last-top">
+              <app-game-art [src]="l.boxArtUrl" />
+              <div class="last-copy">
+                @if (l.stream.isLive) {
+                  <small class="live"><span class="live-dot" aria-hidden="true"></span>{{ 'mine.live' | t }}</small>
+                } @else {
+                  <small>{{ 'ui.lastStream' | t }} · {{ locale.startDay(l.stream.startedAt) }}</small>
+                }
+                @if (l.game) { <strong>{{ l.game }}</strong> }
+                @if (l.playthroughStream || l.otherGames) {
+                  <span>
+                    @if (l.playthroughStream) { {{ 'recap.playthroughStream' | t: { number: l.playthroughStream } }} }
+                    @if (l.playthroughStream && l.otherGames) { · }
+                    @if (l.otherGames) { {{ locale.unbroken('+' + count('games', l.otherGames)) }} }
+                  </span>
+                }
+              </div>
+              <dl>
+                <div><dt>{{ 'recap.duration' | t }}</dt><dd>{{ locale.duration(l.minutes) }}</dd>
+                  @if (l.recap && durationNote(l.recap); as note) { <dd class="note">{{ note }}</dd> }
+                </div>
+                @if (l.recap; as recap) {
+                  @if (recap.peakViewers != null) {
+                    <div><dt>{{ 'recap.peakViewers' | t }}</dt><dd>{{ locale.number(recap.peakViewers, 0) }}</dd>
+                      @if (recap.averageViewers != null) { <dd class="note">{{ 'recap.peakHint' | t: { value: locale.number(recap.averageViewers, 0) } }}</dd> }
+                    </div>
+                  }
+                  @if (recap.viewerDataAvailable) {
+                    <div><dt>{{ 'recap.chatAccounts' | t }}</dt><dd>{{ locale.number(recap.chatAccounts, 0) }}</dd>
+                      @if (chatNote(recap); as note) { <dd class="note">{{ note }}</dd> }
+                    </div>
+                  }
+                }
+              </dl>
+            </div>
+            @if (l.recap; as recap) {
+              @if (recap.newViewers.length || recap.returningViewers.length) {
+                <div class="people">
+                  @if (recap.newViewers.length) {
+                    <ng-container *ngTemplateOutlet="crowd; context: { label: 'recap.newViewers', viewers: recap.newViewers, total: recap.newCount, stream: l.stream.id }" />
+                  }
+                  @if (recap.returningViewers.length) {
+                    <ng-container *ngTemplateOutlet="crowd; context: { label: 'recap.returning', viewers: recap.returningViewers, total: recap.returningCount, stream: l.stream.id }" />
+                  }
+                </div>
+              }
+            }
+          </div>
+          <div class="intro-actions">
+            <a class="primary-button" [routerLink]="['/stream', l.stream.id] | localPath">{{ 'mine.openRecap' | t }}</a>
+            <a class="secondary-button" [routerLink]="['/profile', twitchId()] | localPath">{{ 'mine.profile' | t }}</a>
+          </div>
+        }
+      }
+      @default {
+        <p class="intro-copy">
+          @switch (state()) {
+            @case ('new') { {{ 'owner.waitingTitle' | t }}. {{ 'owner.waitingText' | t }} }
+            @case ('idle') { {{ 'mine.idle' | t: { date: longDate(lastStreamAt()) } }} }
+            @default { {{ 'mine.unavailable' | t }} }
+          }
+        </p>
+        @if (state() === 'idle' && statistics(); as all) {
+          <p class="totals">
+            <span><b>{{ locale.number(roundHours(all.totalStreamedHours), 0) }}</b> {{ locale.countLabel('hours', roundHours(all.totalStreamedHours)) }}</span>
+            <span><b>{{ locale.number(all.totalStreamsCount, 0) }}</b> {{ locale.countLabel('streams', all.totalStreamsCount) }}</span>
+            <span><b>{{ locale.number(all.totalUniqueGamesCount, 0) }}</b> {{ locale.countLabel('games', all.totalUniqueGamesCount) }}</span>
+          </p>
+        }
+        <div class="intro-actions">
+          <a class="primary-button" [routerLink]="['/profile', twitchId()] | localPath">{{ 'ui.openMyProfile' | t }}</a>
+          @if (state() === 'idle') {
+            <a class="secondary-button" [routerLink]="['/profile', twitchId()] | localPath" [queryParams]="{ tab: 'streams' }">{{ 'ui.allStreams' | t }}</a>
+          } @else if (state() === 'new' && exampleId()) {
+            <a class="secondary-button" [routerLink]="['/profile', exampleId()] | localPath" (click)="openExample()">{{ 'home.seeExample' | t }}</a>
+          }
+        </div>
+      }
+    }
+  </div>
+
+  @if (hasPanel()) {
+    @if (state() === 'new') {
+      <aside class="panel">
+        <section>
+          <h2>{{ 'mine.waitTitle' | t }}</h2>
+          <ol class="steps">
+            @for (step of steps(); track step.id; let i = $index) {
+              <li [class.done]="step.done" [class.later]="step.id === 'playthroughs'">
+                <i aria-hidden="true">{{ step.done ? '✓' : i + 1 }}</i>
+                <span>
+                  @if (step.done || step.id === 'playthroughs') {
+                    <strong>{{ step.label | t }}</strong>
+                  } @else {
+                    <a [routerLink]="'/settings' | localPath" [queryParams]="{ section: step.id }" (click)="openStep(step)">{{ step.label | t }}</a>
+                  }
+                  <small>{{ (step.done ? 'owner.stepDone' : step.hint) | t }}</small>
+                </span>
+              </li>
+            }
+          </ol>
+        </section>
+      </aside>
+    } @else if (panelLoading() || state() === 'loading') {
+      <div class="panel panel-loading" aria-hidden="true"></div>
+    } @else {
+      <aside class="panel">
+        @if (playing().length) {
+          <section class="playing">
+            <h2>{{ 'mine.nowPlaying' | t }}
+              @if (playing().length > playingShown().length) {
+                <a [routerLink]="['/profile', twitchId()] | localPath" [queryParams]="{ tab: 'games', status: 'playing' }">{{ 'mine.all' | t: { count: playing().length } }}</a>
+              }
+            </h2>
+            @for (game of playingShown(); track game.playthroughId) {
+              <a class="game" [routerLink]="game.twitchCategoryTwitchId | gamePath: game.gameName : twitchId()">
+                <app-game-art [src]="game.boxArtUrl" />
+                <span><strong>{{ game.gameName }}</strong><small>{{ gameFacts(game) }}</small></span>
+              </a>
+            }
+          </section>
+        }
+        @if (suggesting() && playthroughs(); as shelf) {
+          <app-playthrough-suggestions layout="single" [games]="shelf.availableGames" (added)="refreshShelf()" />
+        }
+        @if (stale().length) {
+          <section class="stale">
+            <h2>{{ 'mine.staleTitle' | t }}</h2>
+            <p>{{ (answerFailed() ? 'shelf.statusFailed' : 'mine.staleText') | t }}</p>
+            @for (game of stale(); track game.playthroughId) {
+              <div class="ask" role="group" [attr.aria-label]="game.gameName">
+                <app-game-art [src]="game.boxArtUrl" />
+                <div>
+                  <strong>{{ game.gameName }}</strong>
+                  <small>{{ gameFacts(game) }}@if (game.lastStreamStartedAt) { · {{ 'mine.lastOn' | t: { date: locale.startDay(game.lastStreamStartedAt) } }} }</small>
+                </div>
+                <div class="ask-actions" role="status">
+                  @if (answers()[game.playthroughId]; as status) {
+                    <span class="answered">✓ {{ answerLabel(status) | t }}</span>
+                    @if (status !== 'Playing') {
+                      <button type="button" class="undo" [disabled]="savingId() !== null" (click)="answer(game, 'Playing', true)">{{ 'suggest.undo' | t }}</button>
+                    }
+                  } @else {
+                    @for (option of staleAnswers; track option.status) {
+                      <button type="button" [disabled]="savingId() !== null" (click)="answer(game, option.status)">{{ option.label | t }}</button>
+                    }
+                  }
+                </div>
+              </div>
+            }
+          </section>
+        }
+        @if (topGames().length) {
+          <section>
+            <h2>{{ 'mine.topGames' | t }}</h2>
+            @for (game of topGames(); track game.twitchId) {
+              <a class="game" [routerLink]="game.twitchId | gamePath: game.name : twitchId()">
+                <app-game-art [src]="game.boxArtUrl" />
+                <span><strong>{{ game.name }}</strong><small>{{ hours(game.totalHours) }}</small></span>
+              </a>
+            }
+          </section>
+        }
+        @if (month(); as m) {
+          <p class="period">
+            <span>{{ 'mine.last30' | t }}</span>
+            <b>{{ hours(m.totalStreamedHours) }}</b>
+            <b>{{ count('streams', m.totalStreamsCount) }}</b>
+            <b>{{ count('games', m.totalUniqueGamesCount) }}</b>
+          </p>
+        }
+      </aside>
+    }
+  }
+</section>
+
+<ng-template #crowd let-label="label" let-viewers="viewers" let-total="total" let-stream="stream">
+  <a class="crowd" [routerLink]="(total === 1 ? ['/profile', twitchId(), 'viewer', viewers[0].twitchUserId] : ['/stream', stream]) | localPath">
+    <span class="stack" aria-hidden="true">
+      @for (viewer of viewers.slice(0, 3); track viewer.twitchUserId) {
+        <span class="avatar-wrap">{{ viewer.displayName.charAt(0).toUpperCase() }}
+          @if (viewer.profileImageUrl) { <img [src]="viewer.profileImageUrl" alt="" (error)="$any($event.target).hidden = true"> }
+        </span>
+      }
+    </span>
+    <span>
+      <small>{{ label | t }}@if (total > 1) {: <em>{{ locale.number(total, 0) }}</em>}</small>
+      <b>{{ viewerNames(viewers, total) }}</b>
+      @if (total === 1 && missed(viewers[0]); as note) { <small>{{ note }}</small> }
+    </span>
+  </a>
+</ng-template>

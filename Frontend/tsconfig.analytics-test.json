@@ -6,6 +6,7 @@
     "src/app/components/callback/**/*.spec.ts",
     "src/app/components/buttons/**/*.spec.ts",
     "src/app/components/header/**/*.spec.ts",
+    "src/app/components/playthrough-suggestions/**/*.spec.ts",
     "src/app/pages/home/**/*.spec.ts",
     "src/app/pages/settings/**/*.spec.ts",
     "src/app/pages/streamer-profile/**/*.spec.ts",

@@ -17,6 +17,7 @@ public class TwitchTrackingDbContext : DbContext
     public DbSet<StreamCategory> StreamCategories => Set<StreamCategory>();
     public DbSet<Playthrough> Playthroughs => Set<Playthrough>();
     public DbSet<PlaythroughStreamCategory> PlaythroughStreamCategories => Set<PlaythroughStreamCategory>();
+    public DbSet<PlaythroughSuggestionSkip> PlaythroughSuggestionSkips => Set<PlaythroughSuggestionSkip>();
     public DbSet<ChannelActivityDay> ChannelActivityDays => Set<ChannelActivityDay>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -96,6 +97,15 @@ public class TwitchTrackingDbContext : DbContext
                 .WithMany(c => c.Playthroughs)
                 .HasForeignKey(e => e.TwitchCategoryId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PlaythroughSuggestionSkip>(entity =>
+        {
+            entity.HasKey(e => new { e.TwitchUserId, e.TwitchCategoryId });
+            entity.HasOne<TwitchCategory>()
+                .WithMany()
+                .HasForeignKey(e => e.TwitchCategoryId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<StreamCategory>(entity =>

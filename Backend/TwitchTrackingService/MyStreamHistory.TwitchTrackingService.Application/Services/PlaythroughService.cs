@@ -11,6 +11,7 @@ public class PlaythroughService(
     IPlaythroughStreamCategoryRepository playthroughStreamCategoryRepository,
     IStreamCategoryRepository streamCategoryRepository,
     ITwitchCategoryRepository twitchCategoryRepository,
+    IPlaythroughSuggestionSkipRepository suggestionSkipRepository,
     IUnitOfWork unitOfWork) : IPlaythroughService
 {
     public async Task<PlaythroughSettingsDto> GetSettingsAsync(int twitchUserId, CancellationToken cancellationToken = default)
@@ -22,6 +23,7 @@ public class PlaythroughService(
         var availableStreamCategories = availableGames
             .Where(sc => !assignedStreamCategoryIds.Contains(sc.Id))
             .ToList();
+        var skips = await suggestionSkipRepository.GetByTwitchUserIdAsync(twitchUserId, cancellationToken);
         var now = DateTime.UtcNow;
 
         return new PlaythroughSettingsDto
@@ -42,7 +44,8 @@ public class PlaythroughService(
                         Name = category.Name,
                         BoxArtUrl = category.BoxArtUrl,
                         StreamsCount = segments.Select(sc => sc.StreamSessionId).Distinct().Count(),
-                        Suggested = PlaythroughRules.ShouldSuggest(category, segments, gamePlaythroughs, now),
+                        Suggested = PlaythroughRules.ShouldSuggest(category, segments, gamePlaythroughs, now,
+                            skips.TryGetValue(category.Id, out var skippedAt) ? skippedAt : null),
                         StreamCategories = segments
                             .OrderByDescending(sc => sc.StartedAt)
                             .Select(MapStreamCategory)
@@ -151,6 +154,22 @@ public class PlaythroughService(
         }
 
         await playthroughRepository.DeleteAsync(playthrough, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task SetSuggestionSkippedAsync(int twitchUserId, Guid twitchCategoryId, bool skipped, CancellationToken cancellationToken = default)
+    {
+        if (skipped)
+        {
+            _ = await twitchCategoryRepository.GetByIdAsync(twitchCategoryId, cancellationToken)
+                ?? throw new AppException("Game was not found.");
+            await suggestionSkipRepository.SetAsync(twitchUserId, twitchCategoryId, DateTime.UtcNow, cancellationToken);
+        }
+        else
+        {
+            await suggestionSkipRepository.RemoveAsync(twitchUserId, twitchCategoryId, cancellationToken);
+        }
+
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 

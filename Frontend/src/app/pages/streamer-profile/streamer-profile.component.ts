@@ -2,6 +2,7 @@ import { TranslationKey } from '../../i18n/translations';
 import { ResponseStatusService } from '../../core/api/response-status.service';
 import { LocaleService } from '../../i18n/locale.service';
 import { TranslatePipe, LocalPathPipe } from '../../i18n/translate.pipe';
+import { PlaythroughSuggestionsComponent } from '../../components/playthrough-suggestions/playthrough-suggestions.component';
 import { GameArtComponent } from '../../components/game-art/game-art.component';
 import { GamePathPipe } from '../game/game-path.pipe';
 import {
@@ -47,7 +48,7 @@ import { SeoService } from '../../service/seo.service';
 import { AnalyticsService } from '../../service/analytics.service';
 import { SettingsService } from '../../service/settings.service';
 import { CollectionStatus } from '../../models/collection-status.model';
-import { Playthrough, PlaythroughGameOption, PlaythroughSettings, PlaythroughStatus } from '../../models/playthrough.model';
+import { Playthrough, PlaythroughSettings, PlaythroughStatus } from '../../models/playthrough.model';
 
 Chart.register(...registerables);
 
@@ -75,7 +76,6 @@ interface OwnerChecklistStep {
 const PROFILE_TABS: Record<string, string> = { streams: 'Streams', games: 'Games', viewers: 'Viewers' };
 const GAME_STATUSES: Record<string, string> = { playing: 'Playing', completed: 'Completed', planned: 'Planned', dropped: 'Dropped' };
 const OWNER_PANEL_HIDDEN_KEY = 'msh.ownerPanel.hidden';
-const DISMISSED_SUGGESTIONS_KEY = 'msh.playthroughSuggestions.dismissed';
 const OVERVIEW_SHELF_LIMIT = 8;
 const FIRST_STREAMS_PAGE = 10;
 const OLDER_STREAMS_PAGE = 20;
@@ -89,7 +89,7 @@ interface DashboardSummaryCard {
 
 @Component({
   selector: 'app-streamer-profile',
-  imports: [TranslatePipe, LocalPathPipe, GamePathPipe, GameArtComponent, CommonModule, RouterLink, ViewerLevelBadgeComponent],
+  imports: [TranslatePipe, LocalPathPipe, GamePathPipe, GameArtComponent, PlaythroughSuggestionsComponent, CommonModule, RouterLink, ViewerLevelBadgeComponent],
   templateUrl: './streamer-profile.component.html',
   styleUrl: './streamer-profile.component.scss',
 })
@@ -216,8 +216,7 @@ export class StreamerProfileComponent
   ownerPanelHidden = false;
   ownerPlaythroughs: PlaythroughSettings | null = null;
   private ownerPlaythroughsSub: Subscription | null = null;
-  private dismissedSuggestions = new Set<string>();
-  /** Suggestion or playthrough currently being saved. */
+  /** Playthrough currently being saved. */
   savingId: string | null = null;
   shelfMessage: { key: TranslationKey; params?: Record<string, string | number>; error?: boolean } | null = null;
   readonly shelfStatuses: PlaythroughStatus[] = ['Playing', 'Planned', 'Completed', 'Dropped'];
@@ -239,7 +238,6 @@ export class StreamerProfileComponent
     afterNextRender(() => {
       this.authReady = true;
       this.ownerPanelHidden = this.readOwnerPanelHidden();
-      this.dismissedSuggestions = this.readDismissedSuggestions();
       this.loadOwnerStatus();
       this.loadOwnerPlaythroughs();
       this.changeDetector.markForCheck();
@@ -425,7 +423,7 @@ export class StreamerProfileComponent
       .map((section) => ({ ...section, total: section.items.length, items: section.items.slice(0, OVERVIEW_SHELF_LIMIT) }));
   }
 
-  // ---- Shelf: playthrough posters. The owner can change a status in place and add suggested games.
+  // ---- Shelf: playthrough posters. The owner can change a status in place.
 
   shelfDate(value: string): string {
     return this.formatShelfDate(value);
@@ -443,16 +441,9 @@ export class StreamerProfileComponent
     return this.isOwnProfile ? this.ownerPlaythroughs?.playthroughs.find((item) => item.id === game.playthroughId) : undefined;
   }
 
-  get playthroughSuggestions(): PlaythroughGameOption[] {
-    if (!this.isOwnProfile) return [];
-    return (this.ownerPlaythroughs?.availableGames ?? [])
-      .filter((game) => game.suggested && !this.dismissedSuggestions.has(game.twitchCategoryId))
-      .slice(0, 4);
-  }
-
-  loadOwnerPlaythroughs(): void {
+  loadOwnerPlaythroughs(refresh = false): void {
     this.ownerPlaythroughsSub?.unsubscribe();
-    this.ownerPlaythroughs = null;
+    if (!refresh) this.ownerPlaythroughs = null;
     if (!this.browser || !this.isOwnProfile) return;
     this.ownerPlaythroughsSub = this.settings.getPlaythroughs().subscribe({
       next: (settings) => {
@@ -491,46 +482,9 @@ export class StreamerProfileComponent
     });
   }
 
-  addSuggestedPlaythrough(game: PlaythroughGameOption, status: PlaythroughStatus): void {
-    if (this.savingId) return;
-    this.savingId = game.twitchCategoryId;
-    this.shelfMessage = null;
-    this.settings.savePlaythrough({
-      twitchCategoryId: game.twitchCategoryId,
-      status,
-      autoAddNewStreams: status === 'Playing',
-      streamCategoryIds: game.streamCategories.map((segment) => segment.streamCategoryId),
-    }).pipe(finalize(() => { this.savingId = null; })).subscribe({
-      next: () => {
-        const key: TranslationKey = status === 'Completed' ? 'suggest.addedCompleted' : status === 'Dropped' ? 'suggest.addedDropped' : 'suggest.added';
-        this.shelfMessage = { key, params: { game: game.name } };
-        this.analytics.trackEvent('playthrough_created', { source: 'suggested', status: status.toLowerCase() });
-        this.refreshShelf();
-      },
-      error: (err) => {
-        console.error('Error adding suggested playthrough', err);
-        this.shelfMessage = { key: 'suggest.failed', error: true };
-      },
-    });
-  }
-
-  dismissSuggestion(game: PlaythroughGameOption): void {
-    this.dismissedSuggestions.add(game.twitchCategoryId);
-    this.analytics.trackEvent('playthrough_suggestion_dismiss');
-    try { localStorage.setItem(DISMISSED_SUGGESTIONS_KEY, JSON.stringify([...this.dismissedSuggestions])); } catch { /* Storage is optional. */ }
-  }
-
-  private readDismissedSuggestions(): Set<string> {
-    if (!this.browser) return new Set();
-    try {
-      const value: unknown = JSON.parse(localStorage.getItem(DISMISSED_SUGGESTIONS_KEY) ?? '[]');
-      return new Set(Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []);
-    } catch { return new Set(); }
-  }
-
   /** Reloads the shelf without the loading state, so the page does not jump. */
-  private refreshShelf(): void {
-    this.loadOwnerPlaythroughs();
+  refreshShelf(): void {
+    this.loadOwnerPlaythroughs(true);
     this.streamerService.getStreamerStatistics(this.twitchId, this.selectedDashboardPeriod).subscribe({
       next: (data) => {
         this.statistics = data;

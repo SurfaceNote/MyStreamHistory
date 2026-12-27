@@ -112,7 +112,7 @@ h1 .live-badge { margin-left: 6px; font-size: 12px; letter-spacing: .8px; vertic
 }
 
 // ---- Section scaffolding
-.profile-page > section:not(.profile-hero) { margin-bottom: 26px; }
+.profile-page > section:not(.profile-hero), .profile-page > .shelf-suggestions, .profile-page > .shelf-message { margin-bottom: 26px; }
 .section-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; .eyebrow { display: block; font-size: 12px; margin-bottom: 3px; } }
 .recent-panel, .collection-panel, .overview-playthroughs { min-width: 0; padding: 4px 0; }
 .community-panel { min-width: 0; padding: 20px; border: 1px solid var(--border); border-radius: 20px; background: var(--panel-fill); box-shadow: var(--panel-shadow); }
@@ -329,30 +329,10 @@ li[data-rank='1'] .podium-card { padding-block: 30px 20px; img { width: 76px; he
 }
 
 // ---- Owner-only: games that look like a playthrough, added in one click.
-.shelf-suggestions { position: relative; overflow: hidden; padding: 20px 22px; border: 1px dashed #9caeff55; border-radius: 20px; background: radial-gradient(ellipse at top left, #6d5cff1f, transparent 55%), linear-gradient(135deg, #1d2a45b3, #0f1626d9);
-  h2 { font-size: 17px; margin-bottom: 4px; }
-  .suggestions-head p { color: #b7c3da; font-size: 13px; line-height: 1.5; max-width: 80ch; }
-}
 .shelf-message { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px; margin-bottom: 12px; border-radius: 12px; background: #17634c55; border: 1px solid #6fd6a555; color: #dff7ec; font-size: 13px;
   &.error { background: #6b2a3655; border-color: #ef8db355; color: #ffe1ea; }
-  &:only-child { margin-bottom: 0; }
   .text-button { color: inherit; padding: 0 4px; }
 }
-.suggestion-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
-.suggestion { position: relative; display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 12px 36px 12px 12px; border: 1px solid var(--border); border-radius: 14px; background: #111b2acc; --game-art-width: 56px; transition: border-color .18s ease;
-  &:hover { border-color: #9caeff40; }
-  app-game-art { border-radius: 8px; box-shadow: 0 6px 14px #0005; }
-}
-.suggestion-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1;
-  strong { font-size: 14px; overflow-wrap: anywhere; }
-  > span { color: var(--muted); font-size: 12px; }
-}
-.suggestion-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px;
-  button { border-radius: 9px; padding: 6px 11px; font-size: 12px; font-weight: 600; &[disabled] { opacity: .6; cursor: progress; } }
-}
-.suggestion-add { border: 1px solid #9caeff60; background: var(--action-fill); color: white; &:hover:not([disabled]) { filter: brightness(1.12); } }
-.suggestion-secondary { border: 1px solid #34435d; background: #182130; color: #c9d4ea; &:hover:not([disabled]) { border-color: #6282bd; } }
-.suggestion-dismiss { position: absolute; top: 6px; right: 6px; border: 0; background: none; color: var(--muted); padding: 6px 8px !important; border-radius: 8px; &:hover { color: white; background: #ffffff0d; } }
 
 // ---- Overview grid
 .overview-layout { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 18px; }
@@ -363,6 +343,7 @@ li[data-rank='1'] .podium-card { padding-block: 30px 20px; img { width: 76px; he
 .overview-layout > .recent-panel { grid-column: span 8; order: 3; }
 .overview-layout > .community-panel { grid-column: span 4; order: 4; align-self: start; }
 .overview-layout > .collection-panel { grid-column: 1 / -1; order: 5; }
+.overview-layout > .shelf-message { grid-column: 1 / -1; order: 6; }
 .overview-layout > .shelf-suggestions { grid-column: 1 / -1; order: 6; }
 .overview-layout > .overview-playthroughs { grid-column: 1 / -1; order: 7; }
 .overview-layout .recent-panel .stream-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }

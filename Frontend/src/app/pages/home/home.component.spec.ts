@@ -5,6 +5,7 @@ import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { HomeComponent } from './home.component';
 import { AuthService } from '../../auth/auth.service';
 import { StreamerService } from '../../service/streamer.service';
+import { SettingsService } from '../../service/settings.service';
 import { AnalyticsService } from '../../service/analytics.service';
 
 describe('Home streamer directory', () => {
@@ -280,6 +281,13 @@ describe('Home streamer directory', () => {
 });
 
 describe('Home authentication after the first render', () => {
+  // A signed-in streamer without recorded streams.
+  const ownerSettings = {getPlaythroughs: () => of({playthroughs: [], availableGames: []}), getCollectionStatus: () => of(null)};
+  const ownerStreamers = {
+    getAllStreamers: () => of([]), getRecentStreams: () => of([]),
+    getStreamerStatistics: () => of(null), getSocialLinksByTwitchId: () => of({socialLinks: []})
+  };
+
   for (const token of ['stored-session', null]) {
     it(`shows only a placeholder until auth resolves to ${token ? 'profile' : 'login'}`, fakeAsync(() => {
       const tokens = new Subject<string | null>();
@@ -292,7 +300,8 @@ describe('Home authentication after the first render', () => {
             getUsernameFromToken: () => 'kination',
             getTwitchIdFromToken: () => '106010980'
           }},
-          {provide: StreamerService, useValue: {getAllStreamers: () => of([]), getRecentStreams: () => of([])}}
+          {provide: SettingsService, useValue: ownerSettings},
+          {provide: StreamerService, useValue: ownerStreamers}
         ]
       });
       const fixture = TestBed.createComponent(HomeComponent);
@@ -346,10 +355,8 @@ describe('Home authentication after the first render', () => {
           getUsernameFromToken: () => 'kination',
           getTwitchIdFromToken: () => '106010980'
         }},
-        {provide: StreamerService, useValue: {
-          getAllStreamers: () => of([]),
-          getRecentStreams: () => of([])
-        }}
+        {provide: SettingsService, useValue: ownerSettings},
+        {provide: StreamerService, useValue: ownerStreamers}
       ]
     });
 
@@ -360,6 +367,8 @@ describe('Home authentication after the first render', () => {
 
     const element: HTMLElement = fixture.nativeElement;
     expect(element.querySelectorAll('app-login-component').length).toBe(0);
+    expect(element.querySelectorAll('h1').length).toBe(1);
+    expect(element.querySelector('.example, .example-loading')).toBeNull();
     expect(element.querySelectorAll('a[href="/profile/106010980"]').length).toBe(1);
 
     expect(element.querySelector('.intro-actions .primary-button')?.textContent).toContain('Open my profile');

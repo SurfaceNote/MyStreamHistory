@@ -323,6 +323,24 @@ namespace MyStreamHistory.TwitchTrackingService.Infrastructure.Persistence.Migra
                     b.ToTable("PlaythroughStreamCategories");
                 });
 
+            modelBuilder.Entity("MyStreamHistory.TwitchTrackingService.Domain.Entities.PlaythroughSuggestionSkip", b =>
+                {
+                    b.Property<int>("TwitchUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TwitchCategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("SkippedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("TwitchUserId", "TwitchCategoryId");
+
+                    b.HasIndex("TwitchCategoryId");
+
+                    b.ToTable("PlaythroughSuggestionSkips");
+                });
+
             modelBuilder.Entity("MyStreamHistory.TwitchTrackingService.Domain.Entities.StreamCategory", b =>
                 {
                     b.Property<Guid>("Id")
@@ -516,6 +534,15 @@ namespace MyStreamHistory.TwitchTrackingService.Infrastructure.Persistence.Migra
                     b.Navigation("Playthrough");
 
                     b.Navigation("StreamCategory");
+                });
+
+            modelBuilder.Entity("MyStreamHistory.TwitchTrackingService.Domain.Entities.PlaythroughSuggestionSkip", b =>
+                {
+                    b.HasOne("MyStreamHistory.TwitchTrackingService.Domain.Entities.TwitchCategory", null)
+                        .WithMany()
+                        .HasForeignKey("TwitchCategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("MyStreamHistory.TwitchTrackingService.Domain.Entities.StreamCategory", b =>

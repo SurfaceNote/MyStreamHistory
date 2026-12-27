@@ -11,6 +11,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { StreamerService } from '../../service/streamer.service';
 import { StreamDetails, CategoryDetails, StreamViewer } from '../../models/stream-details.model';
+import { countDelta, durationDelta } from './recap-delta';
 import { RecapViewer, StreamRecap } from '../../models/stream-recap.model';
 import { TranslationKey } from '../../i18n/translations';
 import { SeoService } from '../../service/seo.service';
@@ -228,19 +229,12 @@ export class StreamDetailComponent implements OnInit, OnDestroy {
     return (this.recap?.comparisonStreamsCount ?? 0) > 0;
   }
 
-  /** "35 min longer than usual"; small differences read as usual. */
   durationDelta(recap: StreamRecap): string {
-    if (recap.averageDurationMinutes == null || recap.isLive) return '';
-    const delta = recap.durationMinutes - recap.averageDurationMinutes;
-    if (Math.abs(delta) < Math.max(10, recap.averageDurationMinutes * 0.1)) return this.locale.t('recap.asUsual');
-    return this.locale.t(delta > 0 ? 'recap.longer' : 'recap.shorter', { value: this.locale.duration(Math.abs(delta)) });
+    return durationDelta(this.locale, recap);
   }
 
   countDelta(value: number, average: number | null): string {
-    if (average == null) return '';
-    const delta = Math.round((value - average) * 10) / 10;
-    if (Math.abs(delta) < 1) return this.locale.t('recap.asUsual');
-    return this.locale.t(delta > 0 ? 'recap.moreThanUsual' : 'recap.fewerThanUsual', { value: this.locale.number(Math.abs(delta), 0) });
+    return countDelta(this.locale, value, average);
   }
 
   deltaTone(value: number, average: number | null): 'up' | 'down' | '' {

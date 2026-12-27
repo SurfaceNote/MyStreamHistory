@@ -42,6 +42,7 @@ export const API_ENDPOINTS = {
     SETTINGS: {
         SOCIAL_LINKS: `${environment.api_url}/settings/social-links`,
         PLAYTHROUGHS: `${environment.api_url}/settings/playthroughs`,
+        SUGGESTION_SKIP: (twitchCategoryId: string) => `${environment.api_url}/settings/playthroughs/suggestions/${twitchCategoryId}/skip`,
         COLLECTION_STATUS: `${environment.api_url}/settings/collection-status`,
         OVERLAY: `${environment.api_url}/settings/overlay`
     },

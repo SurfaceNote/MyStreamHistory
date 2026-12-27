@@ -1,0 +1,44 @@
+@if (layout() === 'grid') { <ng-container *ngTemplateOutlet="notice" /> }
+@if (suggestions().length) {
+  <div class="suggestions-head">
+    <h2>{{ (layout() === 'single' ? 'suggest.shortTitle' : 'suggest.title') | t }}</h2>
+    @if (layout() === 'grid') {
+      <p>{{ 'suggest.text' | t }}</p>
+    } @else if (suggestions().length > 1) {
+      <span>{{ 'suggest.more' | t: { count: suggestions().length - 1 } }}</span>
+    }
+  </div>
+  <ul class="suggestion-list">
+    @for (game of shown(); track game.twitchCategoryId) {
+      <li class="suggestion">
+        <app-game-art [src]="game.boxArtUrl" />
+        <div class="suggestion-copy">
+          <strong>{{ game.name }}</strong>
+          <span>{{ locale.plural('onStreamsCount', game.streamsCount ?? game.streamCategories.length) }}</span>
+        </div>
+        <div class="suggestion-actions">
+          <button type="button" class="suggestion-add" [disabled]="savingId() !== null" (click)="add(game, 'Playing')">{{ 'suggest.playing' | t }}</button>
+          <button type="button" [disabled]="savingId() !== null" (click)="add(game, 'Completed')">{{ 'suggest.completed' | t }}</button>
+          <button type="button" [disabled]="savingId() !== null" (click)="add(game, 'Dropped')">{{ 'suggest.dropped' | t }}</button>
+          <button type="button" class="suggestion-skip" [disabled]="savingId() !== null" (click)="skip(game)"
+            [attr.aria-label]="'suggest.skipNamed' | t: { game: game.name }" [title]="'suggest.skipNamed' | t: { game: game.name }">{{ 'suggest.skip' | t }}</button>
+        </div>
+      </li>
+    }
+  </ul>
+}
+@if (layout() === 'single') { <ng-container *ngTemplateOutlet="notice" /> }
+
+<ng-template #notice>
+  <div role="status">
+    @if (message(); as message) {
+      <p class="suggestion-message" [class.error]="message.error" (mouseenter)="holdMessage()" (mouseleave)="hideMessageLater()" (focusin)="holdMessage()" (focusout)="hideMessageLater()">
+        <span>{{ message.key | t: { game: message.game?.name ?? '' } }}</span>
+        @if (message.undo && message.game; as game) {
+          <button type="button" class="suggestion-undo" (click)="undoSkip(game)">{{ 'suggest.undo' | t }}</button>
+        }
+        <button type="button" class="suggestion-close" (click)="closeMessage()" [attr.aria-label]="'owner.hide' | t">✕</button>
+      </p>
+    }
+  </div>
+</ng-template>

@@ -82,6 +82,26 @@ public class PlaythroughRulesTests
         Assert.True(PlaythroughRules.ShouldSuggest(Game, twoNewStreams, [finished], Now));
     }
 
+    [Theory]
+    [InlineData(29, 1, false)] // the skip period is not over, although the game was streamed again
+    [InlineData(31, 10, true)] // streamed during the skip period
+    [InlineData(45, 5, true)] // streamed after the skip period
+    [InlineData(200, 201, false)] // long ago, but no stream since the skip
+    public void SkippedGame_ReturnsAfterThirtyDaysAndANewStream(int skippedDaysAgo, int lastStreamDaysAgo, bool expected)
+    {
+        var segments = new[] { Segment(Now.AddDays(-300)), Segment(Now.AddDays(-250)), Segment(Now.AddDays(-lastStreamDaysAgo)) };
+        Assert.Equal(expected, PlaythroughRules.ShouldSuggest(Game, segments, [], Now, Now.AddDays(-skippedDaysAgo)));
+    }
+
+    [Fact]
+    public void StreamThatWasLiveDuringTheSkip_IsNotANewStream()
+    {
+        var skippedAt = Now.AddDays(-40);
+        var live = Guid.NewGuid();
+        var segments = new[] { Segment(skippedAt.AddDays(-5)), Segment(skippedAt.AddHours(-1), live), Segment(skippedAt.AddHours(1), live) };
+        Assert.False(PlaythroughRules.ShouldSuggest(Game, segments, [], Now, skippedAt));
+    }
+
     private static StreamCategory Segment(DateTime startedAt, Guid? streamId = null) => new()
     {
         StreamSessionId = streamId ?? Guid.NewGuid(),

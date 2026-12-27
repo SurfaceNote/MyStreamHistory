@@ -50,6 +50,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<IStreamCategoryRepository, StreamCategoryRepository>();
         services.AddScoped<IPlaythroughRepository, PlaythroughRepository>();
         services.AddScoped<IPlaythroughStreamCategoryRepository, PlaythroughStreamCategoryRepository>();
+        services.AddScoped<IPlaythroughSuggestionSkipRepository, PlaythroughSuggestionSkipRepository>();
         services.AddScoped<IChannelActivityRepository, ChannelActivityRepository>();
         services.AddScoped<IGameStatsRepository, GameStatsRepository>();
 

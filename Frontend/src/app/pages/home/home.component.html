@@ -1,4 +1,7 @@
 <main class="directory-page">
+  @if (authReady && isLoggedIn) {
+    <app-owner-intro [twitchId]="twitchId" [streamer]="ownStreamer" [exampleId]="exampleId" />
+  } @else {
   <section class="intro" aria-labelledby="page-title">
     <div class="intro-text">
       <p class="eyebrow">{{ 'ui.twitchHistoryAnalytics' | t }}</p>
@@ -7,7 +10,6 @@
       <div class="intro-actions" [attr.aria-busy]="!authReady">
         <span *ngIf="!authReady" class="auth-placeholder" aria-hidden="true"></span>
         <app-login-component *ngIf="authReady && !isLoggedIn" placement="home" label="home.connect" />
-        <a *ngIf="authReady && isLoggedIn" [routerLink]="(['/profile', twitchId]) | localPath" class="primary-button">{{ 'ui.openMyProfile' | t }}</a>
         @if (exampleId; as id) {
           <a class="secondary-button" [routerLink]="(['/profile', id]) | localPath" (click)="trackExample('button')">{{ 'home.seeExample' | t }}</a>
         }
@@ -51,6 +53,7 @@
       <div class="example example-loading" aria-hidden="true"></div>
     }
   </section>
+  }
 
   <div class="page-layout">
     <section class="directory" aria-labelledby="directory-title">

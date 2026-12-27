@@ -17,6 +17,7 @@ import { CategoryStatistics } from '../../models/category-statistics.model';
 import { ViewerStats } from '../../models/viewer-stats.model';
 import { GameArtComponent } from '../../components/game-art/game-art.component';
 import { ViewerLevelBadgeComponent } from '../../components/viewer-level-badge/viewer-level-badge.component';
+import { OwnerIntroComponent } from './owner-intro/owner-intro.component';
 import { AnalyticsService } from '../../service/analytics.service';
 
 const SEARCH_TRACK_DELAY_MS = 1500;
@@ -37,7 +38,7 @@ interface ProfileExample {
 
 @Component({
   selector: 'app-home',
-  imports: [LanguageFlagComponent, TranslatePipe, LocalPathPipe, CommonModule, FormsModule, RouterLink, LoginComponentComponent, GameArtComponent, ViewerLevelBadgeComponent],
+  imports: [LanguageFlagComponent, TranslatePipe, LocalPathPipe, CommonModule, FormsModule, RouterLink, LoginComponentComponent, GameArtComponent, ViewerLevelBadgeComponent, OwnerIntroComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss'
 })
@@ -83,6 +84,10 @@ export class HomeComponent implements OnInit, OnDestroy {
   /** Until the example is ready (or when there is none) the button leads to the most recently active channel. */
   get exampleId(): number | undefined {
     return this.example?.streamer.twitchId ?? this.sorted(this.streamers, 'activity')[0]?.twitchId;
+  }
+
+  get ownStreamer(): StreamerShortDTO | undefined {
+    return this.streamers.find(streamer => String(streamer.twitchId) === this.twitchId);
   }
 
   trackExample(location: 'button' | 'card'): void {
@@ -154,6 +159,7 @@ export class HomeComponent implements OnInit, OnDestroy {
           this.twitchId = this.authService.getTwitchIdFromToken() || '';
         } else {
           this.twitchId = '';
+          this.loadExample();
         }
         this.changeDetector.markForCheck();
       })
@@ -178,8 +184,8 @@ export class HomeComponent implements OnInit, OnDestroy {
           this.seo.update({ title: this.locale.t('seo.homeTitle'), description: this.locale.t('seo.homeDescription') });
           this.updateStreamers(streamers);
           this.watchLiveStatus();
-          this.loadExample();
           this.isLoadingStreamers = false;
+          this.loadExample();
           this.changeDetector.markForCheck();
         },
         error: (error) => {
@@ -196,9 +202,9 @@ export class HomeComponent implements OnInit, OnDestroy {
     );
   }
 
-  /** Only in the browser: the page does not wait for it on the server and works without it. */
+  /** Only for guests and in the browser: the page does not wait for it on the server and works without it. */
   private loadExample(): void {
-    if (this.exampleRequested || !isPlatformBrowser(this.platformId)) return;
+    if (this.exampleRequested || !this.authReady || this.isLoggedIn || this.isLoadingStreamers || this.streamersLoadFailed || !isPlatformBrowser(this.platformId)) return;
     this.exampleRequested = this.exampleLoading = true;
     this.subscriptions.add(from(this.sorted(this.streamers, 'activity').slice(0, EXAMPLE_CANDIDATES)).pipe(
       concatMap(streamer => defer(() => forkJoin({

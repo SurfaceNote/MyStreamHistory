@@ -70,7 +70,7 @@ describe('StreamerProfileComponent', () => {
         },
         { provide: SeoService, useValue: { update: () => {} } },
         { provide: AuthService, useValue: { getTwitchIdFromToken: () => ownerId, isAdmin: () => false, clearNewChannel: () => {} } },
-        { provide: SettingsService, useValue: { getCollectionStatus: () => of(collectionStatus) } },
+        { provide: SettingsService, useValue: { getCollectionStatus: () => of(collectionStatus), getPlaythroughs: () => of({ playthroughs: [], availableGames: [] }) } },
         {
           provide: StreamerService,
           useValue: {
@@ -373,7 +373,7 @@ describe('StreamerProfileComponent', () => {
     expect(component.showOwnerPanel).toBeFalse();
   });
 
-  it('tracks setup step links, hiding the owner panel and dismissed suggestions', () => {
+  it('tracks setup step links, and hiding the owner panel', () => {
     ownerId = '1';
     component.socialLinks = [{ socialNetworkType: 'YouTube', fullUrl: 'https://youtube.com/@example' } as any];
     component.openOwnerStep(component.ownerChecklist[0]);
@@ -381,9 +381,29 @@ describe('StreamerProfileComponent', () => {
     component.hideOwnerPanel();
     expect(gtag).toHaveBeenCalledWith('event', 'owner_panel_hide', { steps_done: 1 });
     localStorage.removeItem('msh.ownerPanel.hidden');
-    component.dismissSuggestion({ twitchCategoryId: 'game' } as any);
-    expect(gtag).toHaveBeenCalledWith('event', 'playthrough_suggestion_dismiss', {});
-    localStorage.removeItem('msh.playthroughSuggestions.dismissed');
+  });
+
+  it('offers games for the shelf to the owner only and keeps the block while the shelf reloads', () => {
+    const settings = TestBed.inject(SettingsService) as any;
+    const game = { twitchCategoryId: 'game', name: 'Subnautica', boxArtUrl: '', streamCategories: [], streamsCount: 3, suggested: true };
+    const reload = new Subject<any>();
+    const load = spyOn(settings, 'getPlaythroughs').and.returnValue(of({ playthroughs: [], availableGames: [game] }));
+    component.loadOwnerPlaythroughs();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-playthrough-suggestions')).toBeNull();
+
+    ownerId = '1';
+    component.loadOwnerPlaythroughs();
+    fixture.detectChanges();
+    const block: HTMLElement = fixture.nativeElement.querySelector('app-playthrough-suggestions');
+    expect(block.textContent).toContain('Subnautica');
+    load.and.returnValue(reload);
+    component.refreshShelf();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-playthrough-suggestions')).toBe(block);
+    component.selectSection('Streams');
+    fixture.detectChanges();
+    expect(getComputedStyle(block).display).toBe('none');
   });
 
   it('states when recording began and that nothing earlier exists', () => {

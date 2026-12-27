@@ -17,6 +17,9 @@ public static class PlaythroughRules
     /// </summary>
     public static readonly TimeSpan SuggestionRecentWindow = TimeSpan.FromDays(365);
 
+    /// <summary>A skipped game is not suggested for this long, however often it is streamed.</summary>
+    public static readonly TimeSpan SuggestionSkipPeriod = TimeSpan.FromDays(30);
+
     // Twitch categories that are not games. Ids are stable; names cover categories saved without data from the API.
     private static readonly HashSet<string> NonGameCategoryIds = new(StringComparer.Ordinal)
     {
@@ -59,12 +62,14 @@ public static class PlaythroughRules
     /// <summary>
     /// Suggest a playthrough for a game the streamer keeps coming back to, when nothing on the shelf
     /// already tracks it. After a finished or dropped playthrough only the streams after it count.
+    /// A skipped suggestion returns once the skip period is over and the game was on a new stream since the skip.
     /// </summary>
     public static bool ShouldSuggest(
         TwitchCategory category,
         IReadOnlyCollection<StreamCategory> unassignedSegments,
         IReadOnlyCollection<Playthrough> gamePlaythroughs,
-        DateTime now)
+        DateTime now,
+        DateTime? skippedAt = null)
     {
         if (unassignedSegments.Count == 0 || !IsGame(category))
         {
@@ -75,6 +80,12 @@ public static class PlaythroughRules
             p.Status is PlaythroughStatus.Playing or PlaythroughStatus.Planned
             || CollectsNewStreams(p.Status, p.AutoAddNewStreams));
         if (tracked)
+        {
+            return false;
+        }
+
+        if (skippedAt.HasValue
+            && (now - skippedAt.Value < SuggestionSkipPeriod || !StreamedAgainAfter(unassignedSegments, skippedAt.Value)))
         {
             return false;
         }
@@ -95,4 +106,8 @@ public static class PlaythroughRules
 
         return candidates.Select(sc => sc.StreamSessionId).Distinct().Count() >= SuggestionMinimumStreams;
     }
+
+    /// <summary>A stream that already had the game before the skip does not count, even if the game came back later in it.</summary>
+    private static bool StreamedAgainAfter(IEnumerable<StreamCategory> segments, DateTime skippedAt) =>
+        segments.GroupBy(sc => sc.StreamSessionId).Any(stream => stream.Min(sc => sc.StartedAt) > skippedAt);
 }

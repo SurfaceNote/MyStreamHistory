@@ -70,6 +70,17 @@ export class SettingsService {
     );
   }
 
+  /** The game is not suggested again until the server's skip period is over and it is streamed anew. */
+  skipSuggestion(twitchCategoryId: string): Observable<void> {
+    return this.http.put<ApiResponse<void>>(API_ENDPOINTS.SETTINGS.SUGGESTION_SKIP(twitchCategoryId), null)
+      .pipe(unwrapData<void>());
+  }
+
+  restoreSuggestion(twitchCategoryId: string): Observable<void> {
+    return this.http.delete<ApiResponse<void>>(API_ENDPOINTS.SETTINGS.SUGGESTION_SKIP(twitchCategoryId))
+      .pipe(unwrapData<void>());
+  }
+
   deletePlaythrough(playthroughId: string): Observable<void> {
     return this.http.delete<ApiResponse<void>>(`${API_ENDPOINTS.SETTINGS.PLAYTHROUGHS}/${playthroughId}`)
       .pipe(
